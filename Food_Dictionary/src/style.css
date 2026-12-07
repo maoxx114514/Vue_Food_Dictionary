@@ -1,8 +1,13 @@
 /* ===================================================================
-   一日食光 · 全局基础样式
-   只放真正需要作用于 <html> / <body> 的规则。
-   组件内部的样式都写在 Test_sxj.vue 的 <style scoped> 里。
-   配色：奶油底 #F4EEE6 / 蜜桃渐变首屏 / 墨绿点缀
+   一日食光 · 全局样式
+   放在这里的，都是「多个页面或布局层」共用的东西：
+   - html / body 基础样式
+   - 通用按钮 .btn
+   - 顶栏 .topbar（Home.vue 用）与底部文案 .tip
+   - 占位页 .page-card（智能推荐 / 全部餐食）
+   - 路由切换的淡入淡出动画
+   页面里只属于自己的样式，仍然写在各自的 <style scoped> 里。
+   配色：奶油底 #F4EEE6 / 蜜桃渐变 #FCEBD8 / 墨绿点缀 #2F5D3A
    =================================================================== */
 
 * {
@@ -20,4 +25,276 @@ body {
     font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
         "Noto Sans SC", system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- 通用按钮 ---------- */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 26px;
+    border: 0;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1;
+    color: #241F1A;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform .15s ease, background .2s ease, box-shadow .2s ease;
+}
+
+.btn:hover {
+    transform: translateY(-1px);
+}
+
+.btn-dark {
+    background: #1E1B18;
+    color: #fff;
+}
+
+.btn-dark:hover {
+    background: #000;
+}
+
+.btn-light {
+    background: #fff;
+    box-shadow: 0 2px 12px rgba(90, 66, 40, .07);
+}
+
+.btn-light:hover {
+    box-shadow: 0 6px 18px rgba(90, 66, 40, .12);
+}
+
+.btn-ghost {
+    background: #fff;
+    padding: 10px 22px;
+    font-size: 14px;
+}
+
+.btn-ghost:hover {
+    background: #F6EFE4;
+}
+
+.btn-strong {
+    font-weight: 600;
+}
+
+.btn-green {
+    background: #2F5D3A;
+    color: #fff;
+}
+
+.btn-green:hover {
+    background: #26492F;
+}
+
+/* 禁用态：注册按钮用，一眼能看出「暂时点不了」 */
+.btn:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* =================== 顶部导航（Home.vue） =================== */
+.topbar {
+    background: #F8F3EB;
+}
+
+.topbar-inner {
+    display: flex;
+    align-items: center;
+    gap: 40px;
+    max-width: 1280px;
+    height: 66px;
+    margin: 0 auto;
+    padding: 0 40px;
+}
+
+.logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    color: #231F1B;
+    text-decoration: none;
+}
+
+/* 参考图里那个小圆环图标，纯 CSS 画的 */
+.logo-mark {
+    position: relative;
+    display: inline-block;
+    width: 22px;
+    height: 22px;
+    border: 2px solid #DCCEBB;
+    border-radius: 50%;
+    flex: none;
+}
+
+.logo-mark::after {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    background: #F1E1C9;
+}
+
+.nav {
+    display: flex;
+    gap: 38px;
+    margin: 0 auto;
+}
+
+.nav a {
+    padding: 6px 0;
+    font-size: 16px;
+    color: #2C2A27;
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+}
+
+.nav a:hover {
+    color: #000;
+}
+
+/* RouterLink 用 active-class="is-active" 加上这个类，表示当前在哪一页 */
+.nav a.is-active {
+    font-weight: 600;
+    border-bottom-color: #1E1B18;
+}
+
+.auth {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.auth-user {
+    font-size: 14px;
+    color: #6B5F52;
+}
+
+/* =================== 底部文案 =================== */
+.tip {
+    max-width: 1212px;
+    margin: 22px auto 40px;
+    padding: 26px 20px;
+    background: #FBF7F1;
+    border-radius: 20px;
+    text-align: center;
+    font-size: 17px;
+    letter-spacing: .5px;
+    color: #4A423A;
+}
+
+/* =================== 占位页（智能推荐 / 全部餐食） =================== */
+.page-card {
+    max-width: 1212px;
+    min-height: 420px;
+    margin: 28px auto 0;
+    padding: 34px 40px 40px;
+    background: #FBF7F1;
+    border-radius: 26px;
+    box-shadow: 0 18px 40px rgba(120, 95, 70, .08);
+}
+
+.page-title {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    color: #241F1A;
+}
+
+.page-desc {
+    margin: 10px 0 0;
+    font-size: 14.5px;
+    color: #7B6C5C;
+}
+
+.page-empty {
+    display: grid;
+    place-items: center;
+    gap: 10px;
+    margin-top: 28px;
+    padding: 70px 20px;
+    border: 2px dashed #E2D6C4;
+    border-radius: 20px;
+    background: #FFFDF9;
+    color: #9A9187;
+    font-size: 14px;
+    text-align: center;
+}
+
+.page-empty p {
+    margin: 0;
+}
+
+.page-emoji {
+    font-size: 46px;
+    line-height: 1;
+}
+
+/* =================== 路由切换动画 =================== */
+/* App.vue 里登录页 ↔ 主站整页切换 */
+.page-enter-active,
+.page-leave-active {
+    transition: opacity .35s ease;
+}
+
+.page-enter-from,
+.page-leave-to {
+    opacity: 0;
+}
+
+/* Home.vue 里三个子页面之间切换 */
+.fade-enter-active,
+.fade-leave-active {
+    transition: opacity .28s ease, transform .28s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+    opacity: 0;
+    transform: translateY(8px);
+}
+
+/* =================== 响应式 =================== */
+@media (max-width: 820px) {
+    .topbar-inner {
+        flex-wrap: wrap;
+        height: auto;
+        padding: 10px 16px;
+        gap: 10px 14px;
+    }
+
+    /* 手机上把导航放到第二行，三个入口都还能点到 */
+    .nav {
+        order: 3;
+        width: 100%;
+        margin: 0;
+        justify-content: center;
+        gap: 22px;
+    }
+
+    .auth {
+        margin-left: auto;
+    }
+
+    .auth-user {
+        display: none;
+    }
+
+    .page-card {
+        margin: 16px 14px 0;
+        padding: 22px 18px 26px;
+        border-radius: 20px;
+    }
+
+    .tip {
+        margin: 18px 14px 30px;
+        font-size: 15px;
+    }
 }

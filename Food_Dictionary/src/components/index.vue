@@ -153,254 +153,111 @@ onBeforeUnmount(stopAuto)
 </script>
 
 <template>
-    <!-- ================= 顶部导航 ================= -->
-    <header class="topbar">
-        <div class="topbar-inner">
-            <a class="logo" href="#">
-                <span class="logo-mark"></span>
-                一日食光
-            </a>
+    <!-- 顶栏和底部文案都在 Home.vue 布局里，这里只写首页自己的内容。
+         外面这层 div 是必需的：<Transition> 只能动画「单个根元素」的组件 -->
+    <div class="home-index">
 
-            <nav class="nav">
-                <a class="is-active" href="#">首页</a>
-                <a href="#">智能推荐</a>
-                <a href="#">全部餐食</a>
-            </nav>
+        <!-- ================= 轮播图 ================= -->
+        <section class="hero" id="hero" @mouseenter="stopAuto" @mouseleave="startAuto">
+            <div class="slides">
 
-            <div class="auth">
-                <button class="btn btn-ghost" type="button">登录</button>
-                <button class="btn btn-ghost btn-strong" type="button">注册</button>
+                <!-- 第 1 屏：左边文案 + 右边餐盘图 -->
+                <article class="slide slide--peach" :class="{ 'is-active': current === 0 }">
+                    <div class="slide-inner">
+                        <div class="hero-text">
+                            <h1>今天吃什么？</h1>
+                            <p>根据口味、忌口和时间，找到适合你的那一餐</p>
+                            <div class="hero-actions">
+                                <RouterLink class="btn btn-dark" to="/home/recommend">去推荐</RouterLink>
+                                <RouterLink class="btn btn-light" to="/home/all">浏览全部餐食</RouterLink>
+                            </div>
+                        </div>
+
+                        <div class="hero-media">
+                            <!-- 首屏这张想要换成自己的图，把下面这段 .ph--hero 换成
+                                 <img :src="你的图片" alt="今日推荐餐盘" /> 即可（建议 1:1 方图） -->
+                            <div class="ph ph--hero">
+                                <span class="ph-emoji">🍱</span>
+                                <span class="ph-text">餐盘大图占位</span>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- 第 2 屏：同一套布局，换成清爽的绿色主题 -->
+                <article class="slide slide--mint" :class="{ 'is-active': current === 1 }">
+                    <div class="slide-inner">
+                        <div class="hero-text">
+                            <h1>一日三餐，清爽一点</h1>
+                            <p>高蛋白、少油少盐，三十分钟就能端上桌</p>
+                            <div class="hero-actions">
+                                <RouterLink class="btn btn-green" to="/home/all">看看本周菜单</RouterLink>
+                                <RouterLink class="btn btn-light" to="/home/recommend">按口味筛选</RouterLink>
+                            </div>
+                        </div>
+
+                        <div class="hero-media">
+                            <!-- 原图是 16:9、左侧自带标题文字，所以这里只取右边那块餐盘：
+                                 图片按高度铺满、右对齐，左边多出来的部分被裁掉 -->
+                            <img :src="heroBanner" alt="高蛋白轻食餐盘" />
+                        </div>
+                    </div>
+                </article>
+
             </div>
-        </div>
-    </header>
 
-    <!-- ================= 轮播图 ================= -->
-    <section class="hero" id="hero" @mouseenter="stopAuto" @mouseleave="startAuto">
-        <div class="slides">
+            <button class="car-btn car-prev" type="button" aria-label="上一张" @click="prev">‹</button>
+            <button class="car-btn car-next" type="button" aria-label="下一张" @click="next">›</button>
 
-            <!-- 第 1 屏：左边文案 + 右边餐盘图 -->
-            <article class="slide slide--peach" :class="{ 'is-active': current === 0 }">
-                <div class="slide-inner">
-                    <div class="hero-text">
-                        <h1>今天吃什么？</h1>
-                        <p>根据口味、忌口和时间，找到适合你的那一餐</p>
-                        <div class="hero-actions">
-                            <a class="btn btn-dark" href="#taste">去推荐</a>
-                            <a class="btn btn-light" href="#taste">浏览全部餐食</a>
+            <!-- 小圆点由 slides 数量生成，点一下就跳到对应那一屏 -->
+            <div class="car-dots">
+                <button v-for="i in slideCount" :key="i" class="car-dot" :class="{ 'is-active': current === i - 1 }"
+                    type="button" :aria-label="`第 ${i} 张`" @click="goTo(i - 1)"></button>
+            </div>
+        </section>
+
+        <!-- ================= 口味切换 + 菜品列表 ================= -->
+        <main class="panel" id="taste">
+            <div class="tabs" id="tabs">
+                <button v-for="name in categories" :key="name" class="tab"
+                    :class="{ 'is-active': name === activeCategory }" type="button" @click="activeCategory = name">
+                    {{ name }}
+                </button>
+            </div>
+
+            <div class="dish-grid" id="dish-grid">
+                <article v-for="d in filteredDishes" :key="d.name" class="dish">
+                    <div class="dish-thumb">
+                        <img v-if="d.image" :src="d.image" :alt="d.name" />
+                        <div v-else class="ph ph--dish">
+                            <span class="ph-emoji">{{ d.emoji }}</span>
                         </div>
                     </div>
-
-                    <div class="hero-media">
-                        <!-- 首屏这张想要换成自己的图，把下面这段 .ph--hero 换成
-                             <img :src="你的图片" alt="今日推荐餐盘" /> 即可（建议 1:1 方图） -->
-                        <div class="ph ph--hero">
-                            <span class="ph-emoji">🍱</span>
-                            <span class="ph-text">餐盘大图占位</span>
+                    <div class="dish-body">
+                        <div class="dish-tags">
+                            <span v-for="t in d.tags" :key="t" class="tag" :class="tagClass(t)">{{ t }}</span>
+                            <span class="badge">{{ d.badge }}</span>
+                        </div>
+                        <h3>{{ d.name }}</h3>
+                        <div class="dish-meta">
+                            <span>热量 {{ d.kcal }}kcal</span>
+                            <span>{{ d.time }}</span>
                         </div>
                     </div>
-                </div>
-            </article>
+                </article>
+            </div>
 
-            <!-- 第 2 屏：同一套布局，换成清爽的绿色主题 -->
-            <article class="slide slide--mint" :class="{ 'is-active': current === 1 }">
-                <div class="slide-inner">
-                    <div class="hero-text">
-                        <h1>一日三餐，清爽一点</h1>
-                        <p>高蛋白、少油少盐，三十分钟就能端上桌</p>
-                        <div class="hero-actions">
-                            <a class="btn btn-green" href="#taste">看看本周菜单</a>
-                            <a class="btn btn-light" href="#taste">按口味筛选</a>
-                        </div>
-                    </div>
-
-                    <div class="hero-media">
-                        <!-- 原图是 16:9、左侧自带标题文字，所以这里只取右边那块餐盘：
-                             图片按高度铺满、右对齐，左边多出来的部分被裁掉 -->
-                        <img :src="heroBanner" alt="高蛋白轻食餐盘" />
-                    </div>
-                </div>
-            </article>
-
-        </div>
-
-        <button class="car-btn car-prev" type="button" aria-label="上一张" @click="prev">‹</button>
-        <button class="car-btn car-next" type="button" aria-label="下一张" @click="next">›</button>
-
-        <!-- 小圆点由 slides 数量生成，点一下就跳到对应那一屏 -->
-        <div class="car-dots">
-            <button v-for="i in slideCount" :key="i" class="car-dot" :class="{ 'is-active': current === i - 1 }"
-                type="button" :aria-label="`第 ${i} 张`" @click="goTo(i - 1)"></button>
-        </div>
-    </section>
-
-    <!-- ================= 口味切换 + 菜品列表 ================= -->
-    <main class="panel" id="taste">
-        <div class="tabs" id="tabs">
-            <button v-for="name in categories" :key="name" class="tab"
-                :class="{ 'is-active': name === activeCategory }" type="button" @click="activeCategory = name">
-                {{ name }}
-            </button>
-        </div>
-
-        <div class="dish-grid" id="dish-grid">
-            <article v-for="d in filteredDishes" :key="d.name" class="dish">
-                <div class="dish-thumb">
-                    <img v-if="d.image" :src="d.image" :alt="d.name" />
-                    <div v-else class="ph ph--dish">
-                        <span class="ph-emoji">{{ d.emoji }}</span>
-                    </div>
-                </div>
-                <div class="dish-body">
-                    <div class="dish-tags">
-                        <span v-for="t in d.tags" :key="t" class="tag" :class="tagClass(t)">{{ t }}</span>
-                        <span class="badge">{{ d.badge }}</span>
-                    </div>
-                    <h3>{{ d.name }}</h3>
-                    <div class="dish-meta">
-                        <span>热量 {{ d.kcal }}kcal</span>
-                        <span>{{ d.time }}</span>
-                    </div>
-                </div>
-            </article>
-        </div>
-
-        <p v-if="!filteredDishes.length" class="empty">这个分类下还没有菜品哦～</p>
-    </main>
-
-    <!-- ================= 底部文案 ================= -->
-    <footer class="tip">每日推荐 · 健康搭配 · 简单上手</footer>
+            <p v-if="!filteredDishes.length" class="empty">这个分类下还没有菜品哦～</p>
+        </main>
+    </div>
 </template>
 
 <style scoped>
 /* ===================================================================
-   一日食光 · 组件样式
-   结构：topbar → hero(轮播) → panel(tabs + 菜品) → tip
-   只写组件内部元素；body / html 这类全局规则在 src/style.css 里
+   一日食光 · 首页样式
+   结构：hero(轮播) → panel(tabs + 菜品)
+   顶栏 / 底部文案 / 通用按钮 / 全局基础样式都在 src/style.css 里
    =================================================================== */
-
-/* ---------- 通用按钮 ---------- */
-.btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 12px 26px;
-    border: 0;
-    border-radius: 999px;
-    font-family: inherit;
-    font-size: 15px;
-    line-height: 1;
-    color: #241F1A;
-    text-decoration: none;
-    cursor: pointer;
-    transition: transform .15s ease, background .2s ease, box-shadow .2s ease;
-}
-
-.btn:hover {
-    transform: translateY(-1px);
-}
-
-.btn-dark {
-    background: #1E1B18;
-    color: #fff;
-}
-
-.btn-dark:hover {
-    background: #000;
-}
-
-.btn-light {
-    background: #fff;
-    box-shadow: 0 2px 12px rgba(90, 66, 40, .07);
-}
-
-.btn-light:hover {
-    box-shadow: 0 6px 18px rgba(90, 66, 40, .12);
-}
-
-.btn-ghost {
-    background: #fff;
-    padding: 10px 22px;
-    font-size: 14px;
-}
-
-.btn-ghost:hover {
-    background: #F6EFE4;
-}
-
-/* =================== 顶部导航 =================== */
-.topbar {
-    background: #F8F3EB;
-}
-
-.topbar-inner {
-    display: flex;
-    align-items: center;
-    gap: 40px;
-    max-width: 1280px;
-    height: 66px;
-    margin: 0 auto;
-    padding: 0 40px;
-}
-
-.logo {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 20px;
-    font-weight: 700;
-    letter-spacing: .5px;
-    color: #231F1B;
-    text-decoration: none;
-}
-
-/* 参考图里那个小圆环图标，纯 CSS 画的 */
-.logo-mark {
-    position: relative;
-    width: 22px;
-    height: 22px;
-    border: 2px solid #DCCEBB;
-    border-radius: 50%;
-}
-
-.logo-mark::after {
-    content: "";
-    position: absolute;
-    inset: 4px;
-    border-radius: 50%;
-    background: #F1E1C9;
-}
-
-.nav {
-    display: flex;
-    gap: 38px;
-    margin: 0 auto;
-}
-
-.nav a {
-    padding: 6px 0;
-    font-size: 16px;
-    color: #2C2A27;
-    text-decoration: none;
-    border-bottom: 2px solid transparent;
-}
-
-.nav a:hover {
-    color: #000;
-}
-
-.nav a.is-active {
-    font-weight: 600;
-    border-bottom-color: #1E1B18;
-}
-
-.auth {
-    display: flex;
-    gap: 10px;
-}
-
-.btn-strong {
-    font-weight: 600;
-}
 
 /* =================== 轮播图 =================== */
 .hero {
@@ -798,19 +655,6 @@ onBeforeUnmount(stopAuto)
 }
 
 @media (max-width: 820px) {
-    .topbar-inner {
-        gap: 20px;
-        padding: 0 20px;
-    }
-
-    .nav {
-        display: none;
-    }
-
-    .auth {
-        margin-left: auto;
-    }
-
     .hero {
         height: 320px;
     }
@@ -832,11 +676,6 @@ onBeforeUnmount(stopAuto)
     .dish-grid {
         grid-template-columns: 1fr 1fr;
         gap: 12px;
-    }
-
-    .tip {
-        margin: 18px 14px 30px;
-        font-size: 15px;
     }
 }
 
