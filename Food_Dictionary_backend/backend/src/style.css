@@ -1,0 +1,303 @@
+/* ===================================================================
+   一日食光 · 管理后台全局样式
+   风格：暗色终端 / 工业控制台（和前台奶油色完全区分开）
+   1) 基础样式 + 滚动条
+   2) 覆盖 Element Plus 暗色主题变量（主色改成琥珀色 #F5A524）
+   3) 表格、按钮等组件微调
+   4) 页面通用类：.panel / .page-header / .toolbar / .mono
+   5) 路由切换动画
+   =================================================================== */
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+    height: 100%;
+}
+
+body {
+    margin: 0;
+    background: #0B0E10;
+    color: #E4ECF0;
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+        "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* 等宽字体：编号、终端标签、数字用它，看起来更“硬核” */
+.mono {
+    font-family: Consolas, "Cascadia Code", ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 深色细滚动条 */
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: #0E1316;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #232C34;
+    border: 2px solid #0E1316;
+    border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #33404A;
+}
+
+/* =================== Element Plus 暗色主题覆盖 ===================
+   index.html 里 <html class="dark"> 会启用 Element Plus 暗色主题，
+   这里再把它的设计 token 改成后台自己的配色。 */
+html.dark {
+    /* 主色：琥珀金（暗色下的 light-N 是往背景色方向混合，dark-2 是往白色混合） */
+    --el-color-primary: #F5A524;
+    --el-color-primary-light-3: #AF781E;
+    --el-color-primary-light-5: #805A1A;
+    --el-color-primary-light-7: #513B16;
+    --el-color-primary-light-8: #3A2C14;
+    --el-color-primary-light-9: #221D12;
+    --el-color-primary-dark-2: #F7B750;
+
+    /* 背景 / 填充 */
+    --el-bg-color-page: #0B0E10;
+    --el-bg-color: #11161A;
+    --el-bg-color-overlay: #151B20;
+    --el-fill-color-blank: #11161A;
+    --el-fill-color: #171E23;
+    --el-fill-color-light: #171E23;
+    --el-fill-color-lighter: #141A1F;
+    --el-fill-color-extra-light: #12181C;
+    --el-fill-color-dark: #1C242A;
+    --el-fill-color-darker: #232C34;
+
+    /* 边框 */
+    --el-border-color: #27313A;
+    --el-border-color-light: #222B32;
+    --el-border-color-lighter: #1C242A;
+    --el-border-color-extra-light: #182026;
+    --el-border-color-dark: #313D47;
+    --el-border-color-hover: #3A4750;
+
+    /* 文字 */
+    --el-text-color-primary: #E4ECF0;
+    --el-text-color-regular: #B4C2CA;
+    --el-text-color-secondary: #8595A0;
+    --el-text-color-placeholder: #5B6871;
+    --el-text-color-disabled: #465158;
+
+    /* 「硬核」= 更小的圆角 */
+    --el-border-radius-base: 4px;
+    --el-border-radius-small: 2px;
+
+    --el-font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+        "Noto Sans SC", system-ui, -apple-system, sans-serif;
+
+    /* 整体放大一档：默认字号 14→15，控件高度也加大一点，长时间看后台不费眼 */
+    --el-font-size-extra-large: 22px;
+    --el-font-size-large: 19px;
+    --el-font-size-medium: 17px;
+    --el-font-size-base: 15px;
+    --el-font-size-small: 13.5px;
+    --el-font-size-extra-small: 12.5px;
+    --el-component-size-large: 46px;
+    --el-component-size: 38px;
+    --el-component-size-small: 30px;
+}
+
+/* =================== 字号统一放大（覆盖 Element Plus 内部写死的字号） =================== */
+.el-button {
+    font-size: 15px;
+}
+
+.el-button--large {
+    font-size: 16px;
+}
+
+.el-button--small {
+    font-size: 13.5px;
+}
+
+.el-button.is-link,
+.el-button.is-text {
+    font-size: 14px;
+}
+
+.el-input__inner,
+.el-textarea__inner {
+    font-size: 15px;
+}
+
+.el-select__wrapper,
+.el-select__input,
+.el-select__placeholder {
+    font-size: 15px;
+}
+
+.el-select-dropdown__item {
+    font-size: 15px;
+}
+
+.el-form-item__label {
+    font-size: 15px;
+}
+
+.el-tag {
+    font-size: 13.5px;
+}
+
+.el-tag--small {
+    height: 24px;
+    font-size: 12.5px;
+}
+
+.el-pagination {
+    --el-pagination-font-size: 15px;
+    --el-pagination-button-width: 34px;
+    --el-pagination-button-height: 34px;
+}
+
+.el-dialog__title {
+    font-size: 19px;
+}
+
+.el-message-box__title {
+    font-size: 18px;
+}
+
+.el-message-box__message,
+.el-message__content {
+    font-size: 15px;
+}
+
+.el-alert__title {
+    font-size: 14.5px;
+}
+
+.el-dropdown-menu__item {
+    font-size: 15px;
+}
+
+/* 主色按钮上用深色文字（琥珀底色配白字对比度不够） */
+.el-button--primary:not(.is-plain):not(.is-link):not(.is-text) {
+    --el-button-text-color: #1A1305;
+    --el-button-hover-text-color: #1A1305;
+    --el-button-active-text-color: #1A1305;
+}
+
+/* 表格：透明底 + 表头等宽小字 */
+.el-table {
+    --el-table-bg-color: transparent;
+    --el-table-tr-bg-color: transparent;
+    --el-table-header-bg-color: #151B20;
+    --el-table-header-text-color: #93A4AE;
+    --el-table-row-hover-bg-color: rgba(245, 165, 36, .06);
+    --el-table-border-color: #1F2830;
+    --el-table-text-color: #C6D2D9;
+    font-size: 15px;
+}
+
+.el-table th.el-table__cell {
+    font-family: Consolas, "Cascadia Code", ui-monospace, monospace;
+    font-size: 13px;
+    letter-spacing: .03em;
+}
+
+/* 弹窗：加一圈细边框和 6px 圆角 */
+.el-dialog {
+    border: 1px solid var(--el-border-color);
+    border-radius: 6px;
+}
+
+/* =================== 页面通用类 =================== */
+.panel {
+    background: var(--el-bg-color);
+    border: 1px solid var(--el-border-color-light);
+    border-radius: 6px;
+    padding: 16px 18px;
+}
+
+.page-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.page-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: .02em;
+    color: var(--el-text-color-primary);
+}
+
+/* 标题前加一个终端提示符 */
+.page-title::before {
+    content: '>';
+    color: var(--el-color-primary);
+    font-family: Consolas, "Cascadia Code", monospace;
+    font-weight: 700;
+}
+
+.page-sub {
+    margin-top: 6px;
+    font-family: Consolas, "Cascadia Code", ui-monospace, monospace;
+    font-size: 12.5px;
+    letter-spacing: .1em;
+    color: var(--el-text-color-secondary);
+    text-transform: uppercase;
+}
+
+.page-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.toolbar-left,
+.toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.pager {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 14px;
+}
+
+/* =================== 路由切换动画（Home.vue 里的 Transition） =================== */
+.fade-enter-active,
+.fade-leave-active {
+    transition: opacity .18s ease, transform .18s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+    opacity: 0;
+    transform: translateY(6px);
+}

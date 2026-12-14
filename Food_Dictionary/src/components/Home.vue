@@ -35,12 +35,12 @@ function logout() {
 
                 <div class="auth">
                     <span class="auth-user">👤 admin</span>
-                    <button class="btn btn-ghost" type="button" @click="logout">退出登录</button>
+                    <el-button round @click="logout">退出登录</el-button>
 
                     <!-- 注册要等接上数据库后再说，先禁用并给个提示 -->
-                    <button class="btn btn-ghost btn-strong" type="button" disabled title="注册功能开发中，接入数据库后再开放">
+                    <el-button round disabled title="注册功能开发中，接入数据库后再开放">
                         注册
-                    </button>
+                    </el-button>
                 </div>
             </div>
         </header>

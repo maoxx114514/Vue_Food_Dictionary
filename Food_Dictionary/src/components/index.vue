@@ -115,11 +115,17 @@ const filteredDishes = computed(() =>
     dishes.filter(d => d.cats.includes(activeCategory.value))
 )
 
-/* 标签配色：轻食类 → 绿，蛋白/家常类 → 黄，其它 → 红 */
-const tagClass = (text) => {
-    if (['减脂', '低卡', '低脂', '高纤维'].includes(text)) return 'tag-green'
-    if (['高蛋白', '家常', '暖胃', '微甜', '奶香'].includes(text)) return 'tag-yellow'
-    return 'tag-red'
+/* 标签配色：轻食类 → 绿，蛋白/家常类 → 黄，其它 → 红
+   el-tag 自带的类型只有 primary / success / warning / danger 几种固定颜色，
+   这里用行内样式把原来那三种配色原样保留下来 */
+const tagStyle = (text) => {
+    if (['减脂', '低卡', '低脂', '高纤维'].includes(text)) {
+        return { backgroundColor: '#E3EFD8', color: '#4B7A2F' }
+    }
+    if (['高蛋白', '家常', '暖胃', '微甜', '奶香'].includes(text)) {
+        return { backgroundColor: '#EEEFC6', color: '#6B742A' }
+    }
+    return { backgroundColor: '#FBE2DC', color: '#A8452F' }
 }
 
 /* -------------------- 轮播图 -------------------- */
@@ -168,8 +174,10 @@ onBeforeUnmount(stopAuto)
                             <h1>今天吃什么？</h1>
                             <p>根据口味、忌口和时间，找到适合你的那一餐</p>
                             <div class="hero-actions">
-                                <RouterLink class="btn btn-dark" to="/home/recommend">去推荐</RouterLink>
-                                <RouterLink class="btn btn-light" to="/home/all">浏览全部餐食</RouterLink>
+                                <el-button tag="router-link" to="/home/recommend" round size="large"
+                                    color="#1E1B18">去推荐</el-button>
+                                <el-button tag="router-link" to="/home/all" round size="large"
+                                    class="hero-light">浏览全部餐食</el-button>
                             </div>
                         </div>
 
@@ -191,8 +199,10 @@ onBeforeUnmount(stopAuto)
                             <h1>一日三餐，清爽一点</h1>
                             <p>高蛋白、少油少盐，三十分钟就能端上桌</p>
                             <div class="hero-actions">
-                                <RouterLink class="btn btn-green" to="/home/all">看看本周菜单</RouterLink>
-                                <RouterLink class="btn btn-light" to="/home/recommend">按口味筛选</RouterLink>
+                                <el-button tag="router-link" to="/home/all" round size="large"
+                                    type="primary">看看本周菜单</el-button>
+                                <el-button tag="router-link" to="/home/recommend" round size="large"
+                                    class="hero-light">按口味筛选</el-button>
                             </div>
                         </div>
 
@@ -206,8 +216,9 @@ onBeforeUnmount(stopAuto)
 
             </div>
 
-            <button class="car-btn car-prev" type="button" aria-label="上一张" @click="prev">‹</button>
-            <button class="car-btn car-next" type="button" aria-label="下一张" @click="next">›</button>
+            <!-- 左右切换按钮：el-button，位置和圆形外观由 .car-btn 那套 CSS 保持原样 -->
+            <el-button class="car-btn car-prev" circle size="large" aria-label="上一张" @click="prev">‹</el-button>
+            <el-button class="car-btn car-next" circle size="large" aria-label="下一张" @click="next">›</el-button>
 
             <!-- 小圆点由 slides 数量生成，点一下就跳到对应那一屏 -->
             <div class="car-dots">
@@ -218,15 +229,13 @@ onBeforeUnmount(stopAuto)
 
         <!-- ================= 口味切换 + 菜品列表 ================= -->
         <main class="panel" id="taste">
+            <!-- 口味分类：el-segmented（分段控制器），样式用 CSS 变量改成原来的圆角胶囊 -->
             <div class="tabs" id="tabs">
-                <button v-for="name in categories" :key="name" class="tab"
-                    :class="{ 'is-active': name === activeCategory }" type="button" @click="activeCategory = name">
-                    {{ name }}
-                </button>
+                <el-segmented v-model="activeCategory" :options="categories" class="tabs-segmented" />
             </div>
 
             <div class="dish-grid" id="dish-grid">
-                <article v-for="d in filteredDishes" :key="d.name" class="dish">
+                <el-card v-for="d in filteredDishes" :key="d.name" class="dish" shadow="never">
                     <div class="dish-thumb">
                         <img v-if="d.image" :src="d.image" :alt="d.name" />
                         <div v-else class="ph ph--dish">
@@ -235,8 +244,10 @@ onBeforeUnmount(stopAuto)
                     </div>
                     <div class="dish-body">
                         <div class="dish-tags">
-                            <span v-for="t in d.tags" :key="t" class="tag" :class="tagClass(t)">{{ t }}</span>
-                            <span class="badge">{{ d.badge }}</span>
+                            <el-tag v-for="t in d.tags" :key="t" class="tag" :style="tagStyle(t)"
+                                disable-transitions>{{ t }}</el-tag>
+                            <el-tag class="badge" :style="{ backgroundColor: '#F9E6CC', color: '#A8712B' }"
+                                disable-transitions>{{ d.badge }}</el-tag>
                         </div>
                         <h3>{{ d.name }}</h3>
                         <div class="dish-meta">
@@ -244,10 +255,10 @@ onBeforeUnmount(stopAuto)
                             <span>{{ d.time }}</span>
                         </div>
                     </div>
-                </article>
+                </el-card>
             </div>
 
-            <p v-if="!filteredDishes.length" class="empty">这个分类下还没有菜品哦～</p>
+            <el-empty v-if="!filteredDishes.length" :image-size="80" description="这个分类下还没有菜品哦～" />
         </main>
     </div>
 </template>
@@ -317,6 +328,28 @@ onBeforeUnmount(stopAuto)
     margin-top: 28px;
 }
 
+/* el-button 相邻时默认有 12px 左边距，这里用 gap 控制间距 */
+.hero-actions .el-button + .el-button {
+    margin-left: 0;
+}
+
+/* 「白色浅底」按钮：用 Element Plus 的按钮变量改成原来的无边框 + 柔和阴影 */
+.hero-light {
+    --el-button-bg-color: #fff;
+    --el-button-hover-bg-color: #fff;
+    --el-button-active-bg-color: #fff;
+    --el-button-border-color: transparent;
+    --el-button-hover-border-color: transparent;
+    --el-button-active-border-color: transparent;
+    --el-button-text-color: #241F1A;
+    --el-button-hover-text-color: #241F1A;
+    box-shadow: 0 2px 12px rgba(90, 66, 40, .07);
+}
+
+.hero-light:hover {
+    box-shadow: 0 6px 18px rgba(90, 66, 40, .12);
+}
+
 .hero-media {
     display: flex;
     align-items: center;
@@ -344,15 +377,6 @@ onBeforeUnmount(stopAuto)
 
 .slide--mint .hero-text p {
     color: #62745A;
-}
-
-.btn-green {
-    background: #2F5D3A;
-    color: #fff;
-}
-
-.btn-green:hover {
-    background: #26492F;
 }
 
 /* 图片 16:9，卡片偏竖，于是按高度铺满、往右对齐，
@@ -393,6 +417,11 @@ onBeforeUnmount(stopAuto)
 
 .car-btn:hover {
     background: #fff;
+}
+
+/* 两个 el-button 相邻时 Element Plus 会加左边距，这里不要 */
+.car-btn + .car-btn {
+    margin-left: 0;
 }
 
 .car-prev {
@@ -449,25 +478,28 @@ onBeforeUnmount(stopAuto)
     padding-bottom: 18px;
 }
 
-.tab {
-    padding: 9px 20px;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    font-family: inherit;
+/* 口味分类用 el-segmented：用它的 CSS 变量改成「透明底 + 蜜桃色选中胶囊」 */
+.tabs-segmented {
+    --el-segmented-bg-color: transparent;
+    --el-segmented-padding: 0;
+    --el-segmented-color: #4A423A;
+    --el-segmented-item-selected-bg-color: #F3E4CB;
+    --el-segmented-item-selected-color: #241F1A;
+    --el-segmented-item-hover-bg-color: #F5EBDC;
+    --el-segmented-item-hover-color: #241F1A;
+    --el-segmented-item-active-bg-color: #F5EBDC;
     font-size: 15px;
-    color: #4A423A;
-    cursor: pointer;
-    transition: background .2s ease, color .2s ease;
 }
 
-.tab:hover {
-    background: #F5EBDC;
+.tabs-segmented :deep(.el-segmented__item) {
+    padding: 9px 20px;
 }
 
-.tab.is-active {
-    background: #F3E4CB;
-    color: #241F1A;
+.tabs-segmented :deep(.el-segmented__item-selected) {
+    border-radius: 999px;
+}
+
+.tabs-segmented :deep(.el-segmented__item.is-selected .el-segmented__item-label) {
     font-weight: 600;
 }
 
@@ -478,10 +510,12 @@ onBeforeUnmount(stopAuto)
     gap: 18px;
 }
 
+/* 菜品卡片用 el-card：覆盖它的 CSS 变量，保持 10px 内边距 + 16px 圆角 */
 .dish {
-    padding: 10px;
-    background: #fff;
-    border-radius: 16px;
+    --el-card-padding: 10px;
+    --el-card-border-radius: 16px;
+    --el-card-border-color: transparent;
+    --el-card-bg-color: #fff;
     box-shadow: 0 6px 18px rgba(120, 95, 70, .06);
     animation: fade-up .35s ease both;
 }
@@ -523,35 +557,24 @@ onBeforeUnmount(stopAuto)
     margin-bottom: 9px;
 }
 
+/* el-tag 负责「标签」这个组件的外观，配色由行内样式传入 */
 .tag {
+    height: auto;
     padding: 3px 9px;
+    border: 0;
     border-radius: 6px;
     font-size: 12.5px;
     line-height: 1.35;
 }
 
-.tag-green {
-    background: #E3EFD8;
-    color: #4B7A2F;
-}
-
-.tag-yellow {
-    background: #EEEFC6;
-    color: #6B742A;
-}
-
-.tag-red {
-    background: #FBE2DC;
-    color: #A8452F;
-}
-
 .badge {
     margin-left: auto;
+    height: auto;
     padding: 3px 9px;
+    border: 0;
     border-radius: 6px;
-    background: #F9E6CC;
-    color: #A8712B;
     font-size: 12.5px;
+    line-height: 1.35;
 }
 
 .dish-body h3 {
@@ -565,25 +588,6 @@ onBeforeUnmount(stopAuto)
     justify-content: space-between;
     font-size: 13.5px;
     color: #8C847A;
-}
-
-.empty {
-    padding: 40px 0 20px;
-    text-align: center;
-    color: #9A9187;
-}
-
-/* =================== 底部文案 =================== */
-.tip {
-    max-width: 1212px;
-    margin: 22px auto 40px;
-    padding: 26px 20px;
-    background: #FBF7F1;
-    border-radius: 20px;
-    text-align: center;
-    font-size: 17px;
-    letter-spacing: .5px;
-    color: #4A423A;
 }
 
 /* =================== 图片占位块 ===================
@@ -686,6 +690,22 @@ onBeforeUnmount(stopAuto)
 
     .car-btn {
         display: none;
+    }
+
+    /* 手机窄屏下 6 个分类排不下，el-segmented 又不能换行，
+       于是让它在面板里横向滑动（隐藏滚动条） */
+    .tabs {
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+    }
+
+    .tabs::-webkit-scrollbar {
+        display: none;
+    }
+
+    .tabs-segmented {
+        flex: 0 0 auto;
     }
 }
 </style>

@@ -1,12 +1,11 @@
 /* ===================================================================
    一日食光 · 全局样式
-   放在这里的，都是「多个页面或布局层」共用的东西：
-   - html / body 基础样式
-   - 通用按钮 .btn
-   - 顶栏 .topbar（Home.vue 用）与底部文案 .tip
-   - 占位页 .page-card（智能推荐 / 全部餐食）
-   - 路由切换的淡入淡出动画
-   页面里只属于自己的样式，仍然写在各自的 <style scoped> 里。
+   现在按钮、表单、标签、卡片等组件都由 Element Plus 提供，
+   这里只做三件事：
+   1) 把 Element Plus 的配色变量改成站点的奶油色 / 墨绿，组件自动跟着变
+   2) 保留少量必须手写的布局：顶栏、导航、页脚、页面切换动画
+   3) 个别 Element Plus 组件的外观微调（卡片变量、圆角等）
+   组件内部私有样式仍写在各自的 <style scoped> 里。
    配色：奶油底 #F4EEE6 / 蜜桃渐变 #FCEBD8 / 墨绿点缀 #2F5D3A
    =================================================================== */
 
@@ -27,76 +26,49 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
-/* ---------- 通用按钮 ---------- */
-.btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 12px 26px;
-    border: 0;
-    border-radius: 999px;
-    font-family: inherit;
-    font-size: 15px;
-    line-height: 1;
-    color: #241F1A;
-    text-decoration: none;
-    cursor: pointer;
-    transition: transform .15s ease, background .2s ease, box-shadow .2s ease;
+/* =================== Element Plus 主题变量 ===================
+   这些 --el-* 变量是 Element Plus 自己的「设计 token」。
+   改这里，组件库里所有用到对应颜色的组件都会一起变。 */
+:root {
+    /* 主色：站点里的墨绿，用在主按钮、聚焦态、进度条等 */
+    --el-color-primary: #2F5D3A;
+    --el-color-primary-light-3: #5F8A66;
+    --el-color-primary-light-5: #8FAF93;
+    --el-color-primary-light-7: #BED2C1;
+    --el-color-primary-light-8: #D6E1D7;
+    --el-color-primary-light-9: #EDF2ED;
+    --el-color-primary-dark-2: #26492F;
+
+    /* 错误色：原来提示条用的 #FBE2DC 底 + #A8452F 字 */
+    --el-color-error: #A8452F;
+    --el-color-error-light-9: #FBE2DC;
+
+    /* 文字颜色 */
+    --el-text-color-primary: #241F1A;
+    --el-text-color-regular: #4A423A;
+    --el-text-color-secondary: #8C847A;
+    --el-text-color-placeholder: #B7AB9C;
+
+    /* 边框 / 填充：奶油色系 */
+    --el-border-color: #EADFD0;
+    --el-border-color-light: #EFE5D8;
+    --el-border-color-lighter: #F3EBDF;
+    --el-border-color-extra-light: #F8F2E9;
+    --el-fill-color-blank: #FFFDF9;
+
+    /* 圆角、尺寸：对齐原来输入框 12px 圆角 / 46px 高度 */
+    --el-border-radius-base: 12px;
+    --el-border-radius-small: 8px;
+    --el-component-size-large: 46px;
+    --el-component-size: 40px;
+
+    --el-font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+        "Noto Sans SC", system-ui, -apple-system, sans-serif;
 }
 
-.btn:hover {
-    transform: translateY(-1px);
-}
-
-.btn-dark {
-    background: #1E1B18;
-    color: #fff;
-}
-
-.btn-dark:hover {
-    background: #000;
-}
-
-.btn-light {
-    background: #fff;
-    box-shadow: 0 2px 12px rgba(90, 66, 40, .07);
-}
-
-.btn-light:hover {
-    box-shadow: 0 6px 18px rgba(90, 66, 40, .12);
-}
-
-.btn-ghost {
-    background: #fff;
-    padding: 10px 22px;
-    font-size: 14px;
-}
-
-.btn-ghost:hover {
-    background: #F6EFE4;
-}
-
-.btn-strong {
-    font-weight: 600;
-}
-
-.btn-green {
-    background: #2F5D3A;
-    color: #fff;
-}
-
-.btn-green:hover {
-    background: #26492F;
-}
-
-/* 禁用态：注册按钮用，一眼能看出「暂时点不了」 */
-.btn:disabled {
-    opacity: .45;
-    cursor: not-allowed;
-    transform: none;
-}
-
-/* =================== 顶部导航（Home.vue） =================== */
+/* =================== 顶部导航（Home.vue） ===================
+   导航是带下划线的文字链接，用 Element Plus 的 el-menu 反而要改很多样式，
+   所以保留原来的手写 CSS。 */
 .topbar {
     background: #F8F3EB;
 }
@@ -171,6 +143,12 @@ body {
     gap: 10px;
 }
 
+/* 两个 el-button 挨在一起时，Element Plus 会默认加 12px 左边距，
+   这里用 gap 控制间距，所以把默认边距去掉 */
+.auth .el-button + .el-button {
+    margin-left: 0;
+}
+
 .auth-user {
     font-size: 14px;
     color: #6B5F52;
@@ -189,14 +167,16 @@ body {
     color: #4A423A;
 }
 
-/* =================== 占位页（智能推荐 / 全部餐食） =================== */
+/* =================== 占位页（智能推荐 / 全部餐食） ===================
+   用的是 el-card（外层）+ el-empty（空状态），这里只覆盖 el-card 的变量 */
 .page-card {
+    --el-card-padding: 34px 40px 40px;
+    --el-card-border-radius: 26px;
+    --el-card-border-color: transparent;
+    --el-card-bg-color: #FBF7F1;
     max-width: 1212px;
     min-height: 420px;
     margin: 28px auto 0;
-    padding: 34px 40px 40px;
-    background: #FBF7F1;
-    border-radius: 26px;
     box-shadow: 0 18px 40px rgba(120, 95, 70, .08);
 }
 
@@ -212,29 +192,6 @@ body {
     margin: 10px 0 0;
     font-size: 14.5px;
     color: #7B6C5C;
-}
-
-.page-empty {
-    display: grid;
-    place-items: center;
-    gap: 10px;
-    margin-top: 28px;
-    padding: 70px 20px;
-    border: 2px dashed #E2D6C4;
-    border-radius: 20px;
-    background: #FFFDF9;
-    color: #9A9187;
-    font-size: 14px;
-    text-align: center;
-}
-
-.page-empty p {
-    margin: 0;
-}
-
-.page-emoji {
-    font-size: 46px;
-    line-height: 1;
 }
 
 /* =================== 路由切换动画 =================== */
@@ -288,9 +245,9 @@ body {
     }
 
     .page-card {
+        --el-card-padding: 22px 18px 26px;
+        --el-card-border-radius: 20px;
         margin: 16px 14px 0;
-        padding: 22px 18px 26px;
-        border-radius: 20px;
     }
 
     .tip {

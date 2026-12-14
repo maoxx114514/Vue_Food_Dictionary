@@ -4,6 +4,7 @@
    1) 账号密码先写死成 admin / 123456（以后接数据库时换成 axios 请求）
    2) 校验通过后存 token，再播放一段「进度条加载」动画
    3) 动画播完淡出遮罩，跳转到主站首页
+   表单、输入框、按钮、提示条、进度条都换成了 Element Plus 组件
    =================================================================== */
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -19,6 +20,9 @@ const loading = ref(false)
 const fading = ref(false)
 const progress = ref(0)
 const loadingText = ref('正在验证账号…')
+
+/* el-progress 的 color 传一段包含 gradient 的字符串，就会直接当成背景渐变用 */
+const progressGradient = 'linear-gradient(90deg, #F3D3AE 0%, #E8B98A 60%, #2F5D3A 100%)'
 
 /* 把 setTimeout 包成 Promise，这样就能用 await 一行行写，读起来是同步的顺序 */
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -66,7 +70,7 @@ async function onLogin() {
 
 <template>
     <div class="login-page">
-        <div class="login-card">
+        <el-card class="login-card" shadow="always">
             <div class="login-brand">
                 <span class="logo-mark"></span>
                 <span>一日食光</span>
@@ -75,22 +79,28 @@ async function onLogin() {
             <h1 class="login-title">欢迎回来</h1>
             <p class="login-sub">登录后，继续寻找适合你的那一餐</p>
 
-            <form class="login-form" @submit.prevent="onLogin">
-                <label class="form-label" for="username">账号</label>
-                <input id="username" v-model.trim="username" class="form-control" type="text"
-                    placeholder="请输入账号" autocomplete="username" />
+            <!-- label-position="top"：标签放在输入框上面，和原来的排版一致 -->
+            <el-form class="login-form" label-position="top">
+                <el-form-item label="账号">
+                    <el-input id="username" v-model.trim="username" size="large" placeholder="请输入账号"
+                        autocomplete="username" @keyup.enter="onLogin" />
+                </el-form-item>
 
-                <label class="form-label" for="password">密码</label>
-                <input id="password" v-model.trim="password" class="form-control" type="password"
-                    placeholder="请输入密码" autocomplete="current-password" />
+                <el-form-item label="密码">
+                    <el-input id="password" v-model.trim="password" size="large" type="password" show-password
+                        placeholder="请输入密码" autocomplete="current-password" @keyup.enter="onLogin" />
+                </el-form-item>
 
-                <p v-if="errorMsg" class="form-error">{{ errorMsg }}</p>
+                <!-- 错误提示：Element Plus 的 el-alert -->
+                <el-alert v-if="errorMsg" class="form-error" :title="errorMsg" type="error" :closable="false" show-icon />
 
-                <button class="btn btn-dark login-submit" type="submit">登 录</button>
+                <el-button class="login-submit" type="primary" size="large" round color="#1E1B18" @click="onLogin">
+                    登 录
+                </el-button>
 
                 <p class="form-hint">还未有账号？ 点这里注册</p>
-            </form>
-        </div>
+            </el-form>
+        </el-card>
 
         <!-- ============ 加载遮罩：登录成功后播放，播完淡出 ============ -->
         <Transition name="fade">
@@ -100,9 +110,8 @@ async function onLogin() {
                     <p class="loading-brand">一日食光</p>
                     <p class="loading-text">{{ loadingText }}</p>
 
-                    <div class="progress-track">
-                        <div class="progress-bar" :style="{ width: progress + '%' }"></div>
-                    </div>
+                    <el-progress class="loading-progress" :percentage="progress" :stroke-width="8" :show-text="false"
+                        :color="progressGradient" />
 
                     <p class="progress-num">{{ progress }}%</p>
                 </div>
@@ -112,7 +121,7 @@ async function onLogin() {
 </template>
 
 <style scoped>
-/* ---------- 整页背景：和首页同一套奶油色 ---------- */
+/* ---------- 整页背景：和首页同一套奶油色（遮罩、布局是手写的） ---------- */
 .login-page {
     display: grid;
     place-items: center;
@@ -124,13 +133,14 @@ async function onLogin() {
         #F4EEE6;
 }
 
-/* ---------- 登录卡片 ---------- */
+/* ---------- 登录卡片：el-card + 覆盖它的 CSS 变量 ---------- */
 .login-card {
     width: 100%;
     max-width: 430px;
-    padding: 38px 40px 30px;
-    background: #FBF7F1;
-    border-radius: 26px;
+    --el-card-padding: 38px 40px 30px;
+    --el-card-border-radius: 26px;
+    --el-card-border-color: transparent;
+    --el-card-bg-color: #FBF7F1;
     box-shadow: 0 24px 60px rgba(120, 95, 70, .12);
 }
 
@@ -158,50 +168,30 @@ async function onLogin() {
     color: #7B6C5C;
 }
 
-/* ---------- 表单 ---------- */
-.form-label {
-    display: block;
-    margin-bottom: 7px;
+/* ---------- 表单微调：让 Element Plus 控件贴合原来的尺寸/配色 ---------- */
+.login-form :deep(.el-form-item) {
+    margin-bottom: 16px;
+}
+
+.login-form :deep(.el-form-item__label) {
+    height: auto;
+    line-height: 1.4;
+    padding-bottom: 7px;
     font-size: 13.5px;
     color: #6B5F52;
 }
 
-.form-control {
-    width: 100%;
-    height: 46px;
-    margin-bottom: 16px;
-    padding: 0 14px;
-    border: 1.5px solid #EADFD0;
-    border-radius: 12px;
-    background: #FFFDF9;
-    font-family: inherit;
-    font-size: 15px;
-    color: #241F1A;
-    outline: none;
-    transition: border-color .2s ease, box-shadow .2s ease;
-}
-
-.form-control::placeholder {
-    color: #B7AB9C;
-}
-
-.form-control:focus {
-    border-color: #D9B98C;
-    box-shadow: 0 0 0 4px rgba(243, 228, 203, .8);
+/* 输入框聚焦：保留原来「蜜桃色描边 + 一圈柔和光晕」的效果 */
+.login-form :deep(.el-input__wrapper.is-focus) {
+    box-shadow: 0 0 0 1px #D9B98C inset, 0 0 0 4px rgba(243, 228, 203, .8);
 }
 
 .form-error {
-    margin: -4px 0 14px;
-    padding: 9px 12px;
-    border-radius: 10px;
-    background: #FBE2DC;
-    font-size: 13.5px;
-    color: #A8452F;
+    margin-bottom: 14px;
 }
 
 .login-submit {
     width: 100%;
-    height: 46px;
     margin-top: 6px;
     font-size: 15.5px;
     letter-spacing: 2px;
@@ -257,20 +247,10 @@ async function onLogin() {
     color: #8C847A;
 }
 
-.progress-track {
+/* el-progress 轨道颜色：用它的 CSS 变量换成奶油色 */
+.loading-progress {
     width: 100%;
-    height: 8px;
-    overflow: hidden;
-    border-radius: 999px;
-    background: #EFE5D8;
-}
-
-.progress-bar {
-    height: 100%;
-    border-radius: 999px;
-    background: linear-gradient(90deg, #F3D3AE 0%, #E8B98A 60%, #2F5D3A 100%);
-    /* 宽度变化时自动补间，看起来是平滑增长的 */
-    transition: width .5s ease;
+    --el-border-color-lighter: #EFE5D8;
 }
 
 .progress-num {
