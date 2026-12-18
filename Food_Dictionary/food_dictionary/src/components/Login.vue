@@ -1,19 +1,29 @@
 <script setup>
 /* ===================================================================
    Login.vue —— 登录页
-   1) 账号密码先写死成 admin / 123456（以后接数据库时换成 axios 请求）
+   1) 账号密码交给 Pinia 的 user store，通过后端 POST /api/auth/login 校验（默认账号 admin / 123456；也可在注册页创建新账号、在个人中心改密）
    2) 校验通过后存 token，再播放一段「进度条加载」动画
    3) 动画播完淡出遮罩，跳转到主站首页
    表单、输入框、按钮、提示条、进度条都换成了 Element Plus 组件
    =================================================================== */
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useUserStore } from '../stores/user.js'
+import { useSettingsStore } from '../stores/settings.js'
 
 const router = useRouter()
+const route = useRoute()
+const user = useUserStore()
+const settings = useSettingsStore()
 
-const username = ref('')
+// 从注册 / 忘记密码页跳回来时，把用户名预先填上，省得再输一遍
+const username = ref(String(route.query.username || ''))
 const password = ref('')
 const errorMsg = ref('')
+
+watch([username, password], () => {
+    errorMsg.value = ''
+})
 
 /* 加载动画用到的状态 */
 const loading = ref(false)
@@ -31,14 +41,14 @@ async function onLogin() {
     if (loading.value) return // 防止连点
     errorMsg.value = ''
 
-    // ---- 1. 校验账号 ----
-    if (username.value !== 'admin' || password.value !== '123456') {
-        errorMsg.value = '账号或密码不正确，请再试一次'
+    // ---- 1. 校验账号：user store 调用后端 POST /api/auth/login ----
+    const ok = await user.login(username.value, password.value)
+    if (!ok) {
+        errorMsg.value = user.lastError || '账号或密码不正确，请再试一次'
         return
     }
 
-    // ---- 2. 登录成功：存 token（以后换成后端返回的 token）----
-    localStorage.setItem('token', 'Bearer admin-token')
+    // ---- 2. 登录成功：token / 用户名已经由 store 写入并同步到 localStorage ----
 
     // ---- 3. 假装在加载数据：进度条走走停停 ----
     loading.value = true
@@ -73,7 +83,7 @@ async function onLogin() {
         <el-card class="login-card" shadow="always">
             <div class="login-brand">
                 <span class="logo-mark"></span>
-                <span>一日食光</span>
+                <span>{{ settings.siteName || '一日食光' }}</span>
             </div>
 
             <h1 class="login-title">欢迎回来</h1>
@@ -98,7 +108,11 @@ async function onLogin() {
                     登 录
                 </el-button>
 
-                <p class="form-hint">还未有账号？ 点这里注册</p>
+                <div class="login-links">
+                    <RouterLink class="login-link" to="/register">还没有账号？点这里注册</RouterLink>
+                    <span class="login-link-dot">·</span>
+                    <RouterLink class="login-link" to="/forgot">忘记密码</RouterLink>
+                </div>
             </el-form>
         </el-card>
 
@@ -107,7 +121,7 @@ async function onLogin() {
             <div v-if="loading" class="loading-mask" :class="{ 'is-fading': fading }">
                 <div class="loading-box">
                     <span class="logo-mark loading-logo"></span>
-                    <p class="loading-brand">一日食光</p>
+                    <p class="loading-brand">{{ settings.siteName || '一日食光' }}</p>
                     <p class="loading-text">{{ loadingText }}</p>
 
                     <el-progress class="loading-progress" :percentage="progress" :stroke-width="8" :show-text="false"
@@ -197,11 +211,28 @@ async function onLogin() {
     letter-spacing: 2px;
 }
 
-.form-hint {
+.login-links {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
     margin: 16px 0 0;
-    text-align: center;
     font-size: 12.5px;
     color: #A99C8C;
+}
+
+.login-link {
+    color: #2F5D3A;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.login-link:hover {
+    text-decoration: underline;
+}
+
+.login-link-dot {
+    color: #CFC4B6;
 }
 
 /* ---------- 加载遮罩 ---------- */

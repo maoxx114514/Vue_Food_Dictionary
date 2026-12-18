@@ -18,13 +18,21 @@ const route = useRoute()
                 <el-icon><Dish /></el-icon>
                 <span>菜品管理</span>
             </el-menu-item>
-            <el-menu-item index="/home/categories">
+            <el-menu-item index="/home/recipe-audit">
+                <el-icon><DocumentChecked /></el-icon>
+                <span>食谱审核</span>
+            </el-menu-item>
+            <el-menu-item index="/home/dictionary">
                 <el-icon><CollectionTag /></el-icon>
-                <span>分类管理</span>
+                <span>字典管理</span>
             </el-menu-item>
             <el-menu-item index="/home/users">
                 <el-icon><UserFilled /></el-icon>
-                <span>用户管理</span>
+                <span>管理员管理</span>
+            </el-menu-item>
+            <el-menu-item index="/home/app-users">
+                <el-icon><User /></el-icon>
+                <span>前台用户</span>
             </el-menu-item>
             <el-menu-item index="/home/settings">
                 <el-icon><Setting /></el-icon>
@@ -33,8 +41,8 @@ const route = useRoute()
         </el-menu>
 
         <div class="aside-foot">
-            <div class="aside-foot-tag mono">STATIC MODE</div>
-            <div class="aside-foot-text">数据暂存于前端内存，尚未接入数据库</div>
+            <div class="aside-foot-tag mono">MYSQL CONNECTED</div>
+            <div class="aside-foot-text">数据来自本地数据库 food_dictionary（端口 3308）</div>
         </div>
     </aside>
 </template>

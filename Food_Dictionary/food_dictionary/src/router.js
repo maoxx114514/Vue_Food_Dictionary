@@ -1,4 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
+import { useUserStore } from './stores/user.js'
 
 /* ===================================================================
    一日食光 · 路由表
@@ -15,6 +16,10 @@ const router = createRouter({
 
     // 登录页
     { path: '/login', component: () => import('./components/Login.vue') },
+    // 注册页（设置密保问题）
+    { path: '/register', component: () => import('./components/Register.vue') },
+    // 忘记密码（通过密保问题找回）
+    { path: '/forgot', component: () => import('./components/ForgotPassword.vue') },
 
     // 登录后的主站：Home.vue 是公共布局（顶栏 + 底部文案），子页面渲染在它里面
     {
@@ -33,6 +38,14 @@ const router = createRouter({
         {
           path: 'all',
           component: () => import('./components/AllDishes.vue')
+        },
+        {
+          path: 'upload',
+          component: () => import('./components/UploadRecipe.vue')
+        },
+        {
+          path: 'profile',
+          component: () => import('./components/Profile.vue')
         }
       ]
     },
@@ -43,21 +56,22 @@ const router = createRouter({
 })
 
 /* ===================================================================
-   全局前置守卫：没登录就别想进 /home
-   这里用 localStorage 里的 token 判断，和参考项目一致。
-   以后接数据库，只要登录成功后照样存 token，这里不用改。
+   全局前置守卫：没有登录状态就只能待在登录页
+   登录状态由 Pinia 的 user store 管理（内部仍会同步 localStorage）
    =================================================================== */
-router.beforeEach((to) => {
-  const token = localStorage.getItem('token')
+const AUTH_PAGES = ['/login', '/register', '/forgot']
 
-  // 去登录页：已登录的话没必要再看登录页，直接送回首页
-  if (to.path === '/login') {
-    if (token) return '/home/index'
+router.beforeEach((to) => {
+  const user = useUserStore()
+
+  // 登录 / 注册 / 忘记密码页：已登录的话没必要再看，直接送回首页
+  if (AUTH_PAGES.includes(to.path)) {
+    if (user.token) return '/home/index'
     return true
   }
 
   // 其它页面：没有 token 就去登录
-  if (!token) return '/login'
+  if (!user.token) return '/login'
   return true
 })
 

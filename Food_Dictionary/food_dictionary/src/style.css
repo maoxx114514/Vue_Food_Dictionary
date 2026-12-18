@@ -149,9 +149,35 @@ body {
     margin-left: 0;
 }
 
+/* 右上角用户入口：头像 + 昵称，点击进入个人中心 */
 .auth-user {
+    display: flex;
+    align-items: center;
+    gap: 7px;
     font-size: 14px;
     color: #6B5F52;
+    text-decoration: none;
+    transition: color .15s ease;
+}
+
+.auth-user:hover {
+    color: #241F1A;
+}
+
+.auth-avatar {
+    flex: none;
+    background: #F3E4CB;
+    color: #4A423A;
+    font-size: 16px;
+    border: 2px solid #fff;
+    box-shadow: 0 2px 8px rgba(120, 95, 70, .12);
+}
+
+.auth-name {
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* =================== 底部文案 =================== */
@@ -192,6 +218,73 @@ body {
     margin: 10px 0 0;
     font-size: 14.5px;
     color: #7B6C5C;
+}
+
+/* =================== 图片占位块（首页首屏 + 菜品卡片共用） ===================
+   只是为了先占住位置，正式使用时会换成 <img>，可以整段删掉
+   ================================================= */
+.ph {
+    display: grid;
+    place-items: center;
+    gap: 6px;
+    color: #8A7A66;
+    background:
+        repeating-linear-gradient(45deg, #EFE5D8 0 10px, #F5EDE3 10px 20px);
+    border: 2px dashed #D8C9B4;
+    border-radius: 22px;
+}
+
+.ph--hero {
+    width: 310px;
+    height: 310px;
+    margin-right: 40px;
+}
+
+.ph--dish {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    background: linear-gradient(140deg, #F7EEE2, #EFE1CD);
+}
+
+.ph-emoji {
+    display: block;
+    line-height: 1;
+}
+
+.ph--dish .ph-emoji {
+    opacity: .9;
+}
+
+.ph-text {
+    font-size: 13px;
+}
+
+/* =================== 数据加载失败提示（首页 / 全部餐食共用） =================== */
+.load-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    max-width: 720px;
+    margin: 20px auto;
+    padding: 18px 20px;
+    border-radius: 16px;
+    background: #FBE2DC;
+    color: #A8452F;
+    font-size: 14.5px;
+}
+
+/* =================== 烹饪教学弹窗（DishTutorial.vue） =================== */
+.tutorial-dialog {
+    max-width: 94vw;
+    border-radius: 20px;
+}
+
+.tutorial-dialog .el-dialog__body {
+    padding-top: 8px;
 }
 
 /* =================== 路由切换动画 =================== */
@@ -240,7 +333,8 @@ body {
         margin-left: auto;
     }
 
-    .auth-user {
+    /* 手机窄屏：昵称收起，只留头像入口，仍然点得到个人中心 */
+    .auth-name {
         display: none;
     }
 

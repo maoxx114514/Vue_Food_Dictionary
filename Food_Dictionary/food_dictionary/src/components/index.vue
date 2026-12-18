@@ -7,125 +7,49 @@
       在 onMounted 里启动、onBeforeUnmount 里清理
    2) 口味切换：activeCategory 是一个 ref，菜品列表用 computed 过滤
    =================================================================== */
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import heroBanner from '../assets/hero-banner.jpg'
+import DishCard from './DishCard.vue'
+import DishTutorial from './DishTutorial.vue'
+import EmojiIcon from './EmojiIcon.vue'
+import { useDishStore } from '../stores/dish.js'
+import { useDictionaryStore } from '../stores/dictionary.js'
+import { useSettingsStore } from '../stores/settings.js'
 
-/* -------------------- 数据：口味分类 -------------------- */
-const categories = ['减脂', '清淡', '快手早餐', '香辣', '汤品', '甜品']
+/* 菜品数据来自 Pinia 的 dish store（内部用 Axios 拉取） */
+const dishStore = useDishStore()
+const dictStore = useDictionaryStore()
+const settings = useSettingsStore()
+const { dishes, loading, error } = storeToRefs(dishStore)
 
-/* -------------------- 数据：菜品 --------------------
-   字段说明：
-   name   菜名
-   cats   属于哪几个分类（可以挂多个）
-   tags   卡片上显示的小标签（2 个正好）
-   badge  右上角的时间 / 场景角标
-   kcal   热量
-   time   烹饪时长
-   emoji  占位块里的图标
-   image  图片地址，留空就显示占位块；填了就显示真图
-   ---------------------------------------------------- */
-const dishes = [
-    {
-        name: '香煎鸡胸杂粮碗', cats: ['减脂'],
-        tags: ['减脂', '高蛋白'], badge: '10分钟', kcal: 380, time: '约30分钟',
-        emoji: '🍗', image: ''
-    },
-    {
-        name: '番茄鸡蛋面', cats: ['减脂', '快手早餐'],
-        tags: ['减脂', '高蛋白'], badge: '早餐', kcal: 380, time: '约30分钟',
-        emoji: '🍜', image: ''
-    },
-    {
-        name: '冬瓜虾仁汤', cats: ['减脂', '汤品'],
-        tags: ['减脂', '高蛋白'], badge: '早餐', kcal: 86, time: '约20分钟',
-        emoji: '🍤', image: ''
-    },
-    {
-        name: '紫薯燕麦粥', cats: ['减脂', '快手早餐'],
-        tags: ['减脂', '高纤维'], badge: '早餐', kcal: 230, time: '约20分钟',
-        emoji: '🍠', image: ''
-    },
-    {
-        name: '清蒸鲈鱼', cats: ['清淡'],
-        tags: ['高蛋白', '低脂'], badge: '晚餐', kcal: 210, time: '约25分钟',
-        emoji: '🐟', image: ''
-    },
-    {
-        name: '玉米排骨汤', cats: ['清淡', '汤品'],
-        tags: ['暖胃', '家常'], badge: '60分钟', kcal: 320, time: '约60分钟',
-        emoji: '🌽', image: ''
-    },
-    {
-        name: '蒜蓉西兰花', cats: ['清淡', '快手早餐'],
-        tags: ['减脂', '低卡'], badge: '15分钟', kcal: 120, time: '约15分钟',
-        emoji: '🥦', image: ''
-    },
-    {
-        name: '番茄牛腩汤', cats: ['清淡', '汤品'],
-        tags: ['高蛋白', '浓香'], badge: '90分钟', kcal: 410, time: '约90分钟',
-        emoji: '🍲', image: ''
-    },
-    {
-        name: '桂花酒酿圆子', cats: ['汤品', '甜品'],
-        tags: ['暖甜', '秋冬'], badge: '甜品', kcal: 220, time: '约25分钟',
-        emoji: '🍡', image: ''
-    },
-    {
-        name: '麻辣香锅', cats: ['香辣'],
-        tags: ['重口', '下饭'], badge: '25分钟', kcal: 660, time: '约25分钟',
-        emoji: '🌶️', image: ''
-    },
-    {
-        name: '酸辣土豆丝', cats: ['香辣', '快手早餐'],
-        tags: ['爽脆', '下饭'], badge: '10分钟', kcal: 180, time: '约10分钟',
-        emoji: '🥔', image: ''
-    },
-    {
-        name: '小炒黄牛肉', cats: ['香辣'],
-        tags: ['高蛋白', '下饭'], badge: '20分钟', kcal: 520, time: '约20分钟',
-        emoji: '🥩', image: ''
-    },
-    {
-        name: '麻婆豆腐', cats: ['香辣'],
-        tags: ['麻香', '下饭'], badge: '15分钟', kcal: 320, time: '约15分钟',
-        emoji: '🍛', image: ''
-    },
-    {
-        name: '红豆双皮奶', cats: ['甜品'],
-        tags: ['奶香', '微甜'], badge: '甜品', kcal: 260, time: '约40分钟',
-        emoji: '🍮', image: ''
-    },
-    {
-        name: '抹茶红豆卷', cats: ['甜品'],
-        tags: ['抹茶', '甜品'], badge: '甜品', kcal: 300, time: '约50分钟',
-        emoji: '🍥', image: ''
-    },
-    {
-        name: '焦糖布丁', cats: ['甜品'],
-        tags: ['奶香', '微甜'], badge: '甜品', kcal: 240, time: '约35分钟',
-        emoji: '🍮', image: ''
-    }
-]
+/* -------------------- 数据：口味分类 --------------------
+   分类候选项来自动态字典（只显示已通过审核的） */
+const categories = computed(() => dictStore.namesFor('categories'))
 
 /* -------------------- 口味切换 -------------------- */
-const activeCategory = ref(categories[0])
+const activeCategory = ref('')
+watch(
+    categories,
+    (list) => {
+        if (!list.includes(activeCategory.value)) activeCategory.value = list[0] || ''
+    },
+    { immediate: true }
+)
 
 /* 当前分类下的菜品：数据一变，视图自动更新，不需要再手动 renderDishes() */
 const filteredDishes = computed(() =>
-    dishes.filter(d => d.cats.includes(activeCategory.value))
+    dishes.value.filter(d => d.cats.includes(activeCategory.value))
 )
 
-/* 标签配色：轻食类 → 绿，蛋白/家常类 → 黄，其它 → 红
-   el-tag 自带的类型只有 primary / success / warning / danger 几种固定颜色，
-   这里用行内样式把原来那三种配色原样保留下来 */
-const tagStyle = (text) => {
-    if (['减脂', '低卡', '低脂', '高纤维'].includes(text)) {
-        return { backgroundColor: '#E3EFD8', color: '#4B7A2F' }
-    }
-    if (['高蛋白', '家常', '暖胃', '微甜', '奶香'].includes(text)) {
-        return { backgroundColor: '#EEEFC6', color: '#6B742A' }
-    }
-    return { backgroundColor: '#FBE2DC', color: '#A8452F' }
+/* -------------------- 烹饪教学弹窗 --------------------
+   点击菜品卡片 → 打开教学弹窗；DishTutorial 打开时会自动记一条浏览记录 */
+const tutorialVisible = ref(false)
+const activeDish = ref(null)
+
+function openTutorial(dish) {
+    activeDish.value = dish
+    tutorialVisible.value = true
 }
 
 /* -------------------- 轮播图 -------------------- */
@@ -153,8 +77,12 @@ function stopAuto() {
     timer = null
 }
 
-/* 组件挂载后再开定时器，卸载时一定要清掉，否则会内存泄漏 */
-onMounted(startAuto)
+/* 组件挂载后再开定时器，卸载时一定要清掉，否则会内存泄漏。
+   同时通过 Pinia 的 action 用 Axios 拉取菜品数据（store 有缓存，不会重复请求） */
+onMounted(() => {
+    startAuto()
+    dishStore.fetchDishes(true)
+})
 onBeforeUnmount(stopAuto)
 </script>
 
@@ -171,7 +99,7 @@ onBeforeUnmount(stopAuto)
                 <article class="slide slide--peach" :class="{ 'is-active': current === 0 }">
                     <div class="slide-inner">
                         <div class="hero-text">
-                            <h1>今天吃什么？</h1>
+                            <h1>{{ settings.slogan || '今天吃什么？' }}</h1>
                             <p>根据口味、忌口和时间，找到适合你的那一餐</p>
                             <div class="hero-actions">
                                 <el-button tag="router-link" to="/home/recommend" round size="large"
@@ -185,7 +113,7 @@ onBeforeUnmount(stopAuto)
                             <!-- 首屏这张想要换成自己的图，把下面这段 .ph--hero 换成
                                  <img :src="你的图片" alt="今日推荐餐盘" /> 即可（建议 1:1 方图） -->
                             <div class="ph ph--hero">
-                                <span class="ph-emoji">🍱</span>
+                                <EmojiIcon class="ph-emoji" name="🍱" :size="56" />
                                 <span class="ph-text">餐盘大图占位</span>
                             </div>
                         </div>
@@ -228,38 +156,29 @@ onBeforeUnmount(stopAuto)
         </section>
 
         <!-- ================= 口味切换 + 菜品列表 ================= -->
-        <main class="panel" id="taste">
+        <main class="panel" id="taste" v-loading="loading" element-loading-text="正在加载菜品数据…"
+            element-loading-background="rgba(251, 247, 241, .72)">
             <!-- 口味分类：el-segmented（分段控制器），样式用 CSS 变量改成原来的圆角胶囊 -->
             <div class="tabs" id="tabs">
                 <el-segmented v-model="activeCategory" :options="categories" class="tabs-segmented" />
             </div>
 
-            <div class="dish-grid" id="dish-grid">
-                <el-card v-for="d in filteredDishes" :key="d.name" class="dish" shadow="never">
-                    <div class="dish-thumb">
-                        <img v-if="d.image" :src="d.image" :alt="d.name" />
-                        <div v-else class="ph ph--dish">
-                            <span class="ph-emoji">{{ d.emoji }}</span>
-                        </div>
-                    </div>
-                    <div class="dish-body">
-                        <div class="dish-tags">
-                            <el-tag v-for="t in d.tags" :key="t" class="tag" :style="tagStyle(t)"
-                                disable-transitions>{{ t }}</el-tag>
-                            <el-tag class="badge" :style="{ backgroundColor: '#F9E6CC', color: '#A8712B' }"
-                                disable-transitions>{{ d.badge }}</el-tag>
-                        </div>
-                        <h3>{{ d.name }}</h3>
-                        <div class="dish-meta">
-                            <span>热量 {{ d.kcal }}kcal</span>
-                            <span>{{ d.time }}</span>
-                        </div>
-                    </div>
-                </el-card>
+            <!-- 数据加载失败时的提示 + 重试 -->
+            <div v-if="error" class="load-error">
+                <span>{{ error }}</span>
+                <el-button type="primary" round @click="dishStore.fetchDishes(true)">重新加载</el-button>
             </div>
 
-            <el-empty v-if="!filteredDishes.length" :image-size="80" description="这个分类下还没有菜品哦～" />
+            <div v-if="!error && filteredDishes.length" class="dish-grid" id="dish-grid">
+                <DishCard v-for="d in filteredDishes" :key="d.id || d.name" :dish="d" clickable
+                    @click="openTutorial(d)" />
+            </div>
+
+            <el-empty v-else-if="!error && !loading" :image-size="80" description="这个分类下还没有菜品哦～" />
         </main>
+
+        <!-- 烹饪教学弹窗：首页卡片也能点开看做法 -->
+        <DishTutorial v-model="tutorialVisible" :dish="activeDish" />
     </div>
 </template>
 
@@ -508,128 +427,6 @@ onBeforeUnmount(stopAuto)
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 18px;
-}
-
-/* 菜品卡片用 el-card：覆盖它的 CSS 变量，保持 10px 内边距 + 16px 圆角 */
-.dish {
-    --el-card-padding: 10px;
-    --el-card-border-radius: 16px;
-    --el-card-border-color: transparent;
-    --el-card-bg-color: #fff;
-    box-shadow: 0 6px 18px rgba(120, 95, 70, .06);
-    animation: fade-up .35s ease both;
-}
-
-@keyframes fade-up {
-    from {
-        opacity: 0;
-        transform: translateY(8px);
-    }
-
-    to {
-        opacity: 1;
-        transform: none;
-    }
-}
-
-.dish-thumb {
-    aspect-ratio: 287 / 182;
-    overflow: hidden;
-    border-radius: 12px;
-    background: #F3EBDF;
-}
-
-.dish-thumb img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-
-.dish-body {
-    padding: 12px 6px 6px;
-}
-
-.dish-tags {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 9px;
-}
-
-/* el-tag 负责「标签」这个组件的外观，配色由行内样式传入 */
-.tag {
-    height: auto;
-    padding: 3px 9px;
-    border: 0;
-    border-radius: 6px;
-    font-size: 12.5px;
-    line-height: 1.35;
-}
-
-.badge {
-    margin-left: auto;
-    height: auto;
-    padding: 3px 9px;
-    border: 0;
-    border-radius: 6px;
-    font-size: 12.5px;
-    line-height: 1.35;
-}
-
-.dish-body h3 {
-    margin: 0 0 10px;
-    font-size: 17px;
-    font-weight: 600;
-}
-
-.dish-meta {
-    display: flex;
-    justify-content: space-between;
-    font-size: 13.5px;
-    color: #8C847A;
-}
-
-/* =================== 图片占位块 ===================
-   只是为了先占住位置，正式使用时会换成 <img>，可以整段删掉
-   ================================================= */
-.ph {
-    display: grid;
-    place-items: center;
-    gap: 6px;
-    color: #8A7A66;
-    background:
-        repeating-linear-gradient(45deg, #EFE5D8 0 10px, #F5EDE3 10px 20px);
-    border: 2px dashed #D8C9B4;
-    border-radius: 22px;
-}
-
-.ph--hero {
-    width: 310px;
-    height: 310px;
-    margin-right: 40px;
-}
-
-.ph--dish {
-    width: 100%;
-    height: 100%;
-    border: 0;
-    border-radius: 0;
-    background: linear-gradient(140deg, #F7EEE2, #EFE1CD);
-}
-
-.ph-emoji {
-    font-size: 54px;
-    line-height: 1;
-}
-
-.ph--dish .ph-emoji {
-    font-size: 44px;
-    opacity: .75;
-}
-
-.ph-text {
-    font-size: 13px;
 }
 
 /* =================== 响应式 =================== */

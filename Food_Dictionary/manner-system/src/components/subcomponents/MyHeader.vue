@@ -1,7 +1,10 @@
 <script setup>
 /* 顶部栏：品牌 + 当前页面名 + 系统状态 + 当前账号 / 退出登录 */
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { adminLogout, adminMe } from '../../api/index.js'
+import { clearLogin, getCurrentAdmin, setCurrentAdmin } from '../../utils/adminAuth.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -9,8 +12,27 @@ const router = useRouter()
 // 路由表里每个子页面都配了 meta.title，这里显示当前页面的名字
 const pageTitle = computed(() => route.meta.title || '')
 
-function onLogout() {
-    localStorage.removeItem('token')
+const admin = ref(getCurrentAdmin())
+const adminName = computed(() => admin.value?.displayName || admin.value?.username || 'admin')
+
+onMounted(async () => {
+    try {
+        const data = await adminMe()
+        admin.value = data.admin
+        setCurrentAdmin(data.admin)
+    } catch {
+        // 401 时 request 拦截器会清理登录态并跳回登录页
+    }
+})
+
+async function onLogout() {
+    try {
+        await adminLogout()
+    } catch {
+        // 即使后端调用失败也清理本地登录态
+    }
+    clearLogin()
+    ElMessage.success('已退出登录')
     router.push('/login')
 }
 </script>
@@ -42,7 +64,7 @@ function onLogout() {
 
             <span class="user-chip">
                 <el-icon><UserFilled /></el-icon>
-                <span class="user-name">admin</span>
+                <span class="user-name">{{ adminName }}</span>
             </span>
 
             <el-button @click="onLogout">退出登录</el-button>

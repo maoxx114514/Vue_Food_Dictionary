@@ -1,29 +1,53 @@
 <script setup>
 /* ===================================================================
    MyDashboard.vue —— 数据概览
-   全部统计都从 mock 数据里算出来，接入数据库后换成接口返回即可
+   数据来自 GET /api/admin/dashboard
    =================================================================== */
-import { computed } from 'vue'
-import { dishes, categories, users } from '../../mock/data.js'
+import { computed, onMounted, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { getDashboard } from '../../api/index.js'
+import { normalizeDish } from '../../utils/normalize.js'
+import EmojiIcon from '../EmojiIcon.vue'
 
-const onlineCount = computed(() => dishes.filter((d) => d.status).length)
+const loading = ref(false)
+const dashboard = ref(null)
 
-const stats = computed(() => [
-    { label: '菜品总数', code: 'DISHES', value: dishes.length, unit: '道', icon: 'Dish' },
-    { label: '分类数量', code: 'CATEGORIES', value: categories.length, unit: '个', icon: 'CollectionTag' },
-    { label: '已上架菜品', code: 'ONLINE', value: onlineCount.value, unit: '道', icon: 'Sell' },
-    { label: '后台账号', code: 'ADMINS', value: users.length, unit: '个', icon: 'UserFilled' }
-])
+const stats = computed(() => {
+    const s = dashboard.value?.stats || {}
+    return [
+        { label: '菜品总数', code: 'DISHES', value: s.dishTotal ?? 0, unit: '道', icon: 'Dish' },
+        { label: '分类数量', code: 'CATEGORIES', value: s.categoryCount ?? 0, unit: '个', icon: 'CollectionTag' },
+        { label: '已上架菜品', code: 'ONLINE', value: s.onShelfCount ?? 0, unit: '道', icon: 'Sell' },
+        { label: '后台账号', code: 'ADMINS', value: s.adminCount ?? 0, unit: '个', icon: 'UserFilled' }
+    ]
+})
 
 /* 每个分类下有多少道菜（一道菜可属于多个分类，所以百分比是“占菜品总数的比例”） */
-const dist = computed(() =>
-    categories.map((c) => {
-        const count = dishes.filter((d) => d.cats.includes(c.name)).length
-        return { name: c.name, count, percent: Math.round((count / dishes.length) * 100) }
-    })
-)
+const dist = computed(() => {
+    const total = dashboard.value?.stats?.dishTotal || 0
+    const list = dashboard.value?.categoryDistribution || []
+    return list.map((c) => ({
+        id: c.id,
+        name: c.name,
+        count: c.count,
+        percent: total > 0 ? Math.min(100, Math.round((c.count / total) * 100)) : 0
+    }))
+})
 
-const recent = computed(() => dishes.slice(0, 6))
+const recent = computed(() => (dashboard.value?.latestDishes || []).map(normalizeDish))
+
+async function load() {
+    loading.value = true
+    try {
+        dashboard.value = await getDashboard()
+    } catch (err) {
+        ElMessage.error(err?.message || '加载数据概览失败')
+    } finally {
+        loading.value = false
+    }
+}
+
+onMounted(load)
 </script>
 
 <template>
@@ -31,12 +55,14 @@ const recent = computed(() => dishes.slice(0, 6))
         <div class="page-header">
             <div>
                 <h2 class="page-title">数据概览</h2>
-                <div class="page-sub">DASHBOARD · STATIC MOCK DATA</div>
+                <div class="page-sub">DASHBOARD · MYSQL</div>
             </div>
             <div class="page-actions">
-                <el-tag effect="plain" class="mono">DATA SOURCE: MOCK</el-tag>
+                <el-tag effect="plain" class="mono">DATA SOURCE: MYSQL</el-tag>
             </div>
         </div>
+
+        <div v-loading="loading">
 
         <!-- 4 个统计卡片 -->
         <div class="stat-grid">
@@ -79,7 +105,7 @@ const recent = computed(() => dishes.slice(0, 6))
                 <el-table :data="recent" size="small">
                     <el-table-column label="菜品" min-width="150">
                         <template #default="{ row }">
-                            <span class="cell-emoji">{{ row.emoji }}</span>{{ row.name }}
+                            <EmojiIcon class="cell-emoji" :name="row.emoji" :size="18" />{{ row.name }}
                         </template>
                     </el-table-column>
                     <el-table-column label="热量" width="90" align="right">
@@ -96,6 +122,7 @@ const recent = computed(() => dishes.slice(0, 6))
                     </el-table-column>
                 </el-table>
             </div>
+        </div>
         </div>
     </div>
 </template>
@@ -219,7 +246,9 @@ const recent = computed(() => dishes.slice(0, 6))
 }
 
 .cell-emoji {
+    display: inline-block;
     margin-right: 6px;
+    vertical-align: -4px;
 }
 
 @media (max-width: 1100px) {

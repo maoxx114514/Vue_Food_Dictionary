@@ -1,0 +1,114 @@
+import { Router } from 'express'
+import { query, queryOne } from '../config/db.js'
+import { ApiError, asyncHandler, escapeLike, ok, paginationFromQuery, toBool } from '../utils/http.js'
+import { requireAdmin, requireAdminWriter } from '../middleware/auth.js'
+import { integer } from '../utils/validate.js'
+import { toPublicUser } from '../utils/mappers.js'
+
+const router = Router()
+
+function mapAppUserAdmin(row) {
+  const user = toPublicUser(row)
+  return {
+    ...user,
+    enabled: Boolean(row.status),
+    uploadedCount: Number(row.uploaded_count || 0)
+  }
+}
+
+router.get(
+  '/',
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const { page, pageSize, offset } = paginationFromQuery(req.query, { defaultPageSize: 10, maxPageSize: 100 })
+    const where = []
+    const params = []
+    const keyword = String(req.query.keyword ?? '').trim()
+    if (keyword) {
+      const like = `%${escapeLike(keyword)}%`
+      where.push('(u.username LIKE ? OR u.nickname LIKE ?)')
+      params.push(like, like)
+    }
+    if (req.query.status !== undefined && req.query.status !== '') {
+      const status = toBool(req.query.status)
+      if (status === undefined) throw new ApiError(400, '状态筛选不正确')
+      where.push('u.status = ?')
+      params.push(status ? 1 : 0)
+    }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : ''
+    const countRow = await queryOne(`SELECT COUNT(*) AS total FROM app_user u ${whereSql}`, params)
+    const rows = await query(
+      `SELECT u.*,
+              (SELECT COUNT(*) FROM recipe_submission rs WHERE rs.submitter_user_id = u.id) AS uploaded_count
+       FROM app_user u ${whereSql}
+       ORDER BY u.id ASC LIMIT ? OFFSET ?`,
+      [...params, pageSize, offset]
+    )
+    return ok(res, {
+      items: rows.map(mapAppUserAdmin),
+      total: Number(countRow?.total || 0),
+      page,
+      pageSize
+    })
+  })
+)
+
+router.get(
+  '/:id',
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const id = integer(req.params.id, '用户编号', { min: 1 })
+    const row = await queryOne(
+      `SELECT u.*,
+              (SELECT COUNT(*) FROM recipe_submission rs WHERE rs.submitter_user_id = u.id) AS uploaded_count
+       FROM app_user u WHERE u.id = ? LIMIT 1`,
+      [id]
+    )
+    if (!row) throw new ApiError(404, '前台用户不存在')
+    const recipes = await query(
+      `SELECT id, name, status, submitted_at, reviewed_at, reject_reason, approved_dish_id
+       FROM recipe_submission WHERE submitter_user_id = ?
+       ORDER BY submitted_at DESC, id DESC`,
+      [id]
+    )
+    const stats = { total: recipes.length, pending: 0, approved: 0, rejected: 0 }
+    for (const r of recipes) {
+      if (Object.prototype.hasOwnProperty.call(stats, r.status)) stats[r.status] += 1
+    }
+    return ok(res, {
+      user: mapAppUserAdmin(row),
+      uploadedRecipes: recipes.map((r) => ({
+        id: r.id,
+        name: r.name,
+        status: r.status,
+        submittedAt: r.submitted_at,
+        reviewedAt: r.reviewed_at || null,
+        rejectReason: r.reject_reason || '',
+        approvedDishId: r.approved_dish_id ?? null
+      })),
+      stats
+    })
+  })
+)
+
+router.patch(
+  '/:id/status',
+  requireAdminWriter,
+  asyncHandler(async (req, res) => {
+    const id = integer(req.params.id, '用户编号', { min: 1 })
+    const row = await queryOne('SELECT * FROM app_user WHERE id = ? LIMIT 1', [id])
+    if (!row) throw new ApiError(404, '前台用户不存在')
+    const status = toBool(req.body?.status ?? req.body?.enabled)
+    if (status === undefined) throw new ApiError(400, '请提供账号状态')
+    await query('UPDATE app_user SET status = ? WHERE id = ?', [status ? 1 : 0, id])
+    const fresh = await queryOne(
+      `SELECT u.*,
+              (SELECT COUNT(*) FROM recipe_submission rs WHERE rs.submitter_user_id = u.id) AS uploaded_count
+       FROM app_user u WHERE u.id = ? LIMIT 1`,
+      [id]
+    )
+    return ok(res, mapAppUserAdmin(fresh), status ? '已启用该前台用户' : '已禁用该前台用户')
+  })
+)
+
+export default router

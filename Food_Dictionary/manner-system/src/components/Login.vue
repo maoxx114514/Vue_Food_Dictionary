@@ -6,24 +6,38 @@
    =================================================================== */
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { adminLogin } from '../api/index.js'
+import { setLogin } from '../utils/adminAuth.js'
 
 const router = useRouter()
 
 const username = ref('')
 const password = ref('')
 const errorMsg = ref('')
+const loading = ref(false)
 
-function onLogin() {
+async function onLogin() {
+    if (loading.value) return
     errorMsg.value = ''
-
-    if (username.value !== 'admin' || password.value !== '123456') {
-        errorMsg.value = '账号或密码不正确，请重试'
+    if (!username.value) {
+        errorMsg.value = '请输入管理员账号'
+        return
+    }
+    if (!password.value) {
+        errorMsg.value = '请输入密码'
         return
     }
 
-    // 登录成功：写入 token（以后换成后端返回的 token）
-    localStorage.setItem('token', 'Bearer admin-token')
-    router.push('/home')
+    loading.value = true
+    try {
+        const data = await adminLogin({ username: username.value, password: password.value })
+        setLogin(data.token, data.admin)
+        router.push('/home')
+    } catch (err) {
+        errorMsg.value = err?.message || '账号或密码不正确，请重试'
+    } finally {
+        loading.value = false
+    }
 }
 </script>
 
@@ -44,7 +58,7 @@ function onLogin() {
             </div>
 
             <h1 class="login-title">身份验证</h1>
-            <p class="login-sub">请输入管理员账号，登录后可管理菜品、分类与系统设置</p>
+            <p class="login-sub">请输入管理员账号，登录后可管理菜品、字典、审核与系统设置</p>
 
             <el-form class="login-form" label-position="top">
                 <el-form-item label="账号">
@@ -68,13 +82,14 @@ function onLogin() {
                 <el-alert v-if="errorMsg" class="login-error" :title="errorMsg" type="error" :closable="false"
                     show-icon />
 
-                <el-button class="login-btn" type="primary" size="large" @click="onLogin">登 录</el-button>
+                <el-button class="login-btn" type="primary" size="large" :loading="loading"
+                    @click="onLogin">登 录</el-button>
 
-                <p class="login-hint mono">DEMO ACCOUNT: admin / 123456</p>
+                <p class="login-hint mono">DEFAULT ACCOUNT: admin / 123456</p>
             </el-form>
         </div>
 
-        <div class="login-foot mono">STATIC DEMO · v1.0 · NO DATABASE CONNECTED</div>
+        <div class="login-foot mono">FOOD DICTIONARY CONSOLE · v1.0 · MYSQL CONNECTED</div>
     </div>
 </template>
 

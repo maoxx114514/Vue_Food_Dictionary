@@ -5,12 +5,18 @@
    通过 <RouterView> 显示在中间，切换页面时顶栏不会重绘。
    =================================================================== */
 import { useRouter } from 'vue-router'
+import { useUserStore } from '../stores/user.js'
+import { useSettingsStore } from '../stores/settings.js'
+import { isImageAvatar } from '../utils/avatar.js'
+import EmojiIcon from './EmojiIcon.vue'
 
 const router = useRouter()
+const user = useUserStore()
+const settings = useSettingsStore()
 
-/* 退出登录：清掉 token，守卫会自动把用户挡回登录页 */
+/* 退出登录：清掉登录状态，守卫会自动把用户挡回登录页 */
 function logout() {
-    localStorage.removeItem('token')
+    user.logout()
     router.push('/login')
 }
 </script>
@@ -23,7 +29,7 @@ function logout() {
             <div class="topbar-inner">
                 <RouterLink class="logo" to="/home/index">
                     <span class="logo-mark"></span>
-                    一日食光
+                    {{ settings.siteName || '一日食光' }}
                 </RouterLink>
 
                 <nav class="nav">
@@ -31,16 +37,20 @@ function logout() {
                     <RouterLink to="/home/index" active-class="is-active">首页</RouterLink>
                     <RouterLink to="/home/recommend" active-class="is-active">智能推荐</RouterLink>
                     <RouterLink to="/home/all" active-class="is-active">全部餐食</RouterLink>
+                    <RouterLink to="/home/upload" active-class="is-active">上传食谱</RouterLink>
                 </nav>
 
                 <div class="auth">
-                    <span class="auth-user">👤 admin</span>
+                    <!-- 头像 + 昵称：点击进入个人中心 -->
+                    <RouterLink class="auth-user" to="/home/profile" title="个人中心">
+                        <el-avatar v-if="isImageAvatar(user.profile.avatar)" :size="28" class="auth-avatar"
+                            :src="user.profile.avatar" />
+                        <el-avatar v-else :size="28" class="auth-avatar">
+                            <EmojiIcon :name="user.profile.avatar" :size="18" />
+                        </el-avatar>
+                        <span class="auth-name">{{ user.profile.nickname || user.profile.username || '' }}</span>
+                    </RouterLink>
                     <el-button round @click="logout">退出登录</el-button>
-
-                    <!-- 注册要等接上数据库后再说，先禁用并给个提示 -->
-                    <el-button round disabled title="注册功能开发中，接入数据库后再开放">
-                        注册
-                    </el-button>
                 </div>
             </div>
         </header>
