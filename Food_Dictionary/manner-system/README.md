@@ -1,17 +1,20 @@
 # 一日食光 · 管理后台
 
 > 前台项目在 `../food_dictionary`（`http://localhost:5173`），这里是对应的**管理后台**（独立项目，`http://localhost:5174`）。
-> 已接入后端接口 `http://localhost:3000`（Express + MySQL，数据库 `food_dictionary`）：前台「上传食谱」提交后进入后台「食谱审核」，审核通过才会写入菜品库；前台新增的字典选项进入后台「字典管理」审核，通过后才会在前台筛选与智能推荐里生效。图片、菜品、用户、设置等操作都实时写入 MySQL。
+> 已接入后端接口（Express + MySQL，数据库 `food_dictionary`，后端默认端口 3000）：前台「上传食谱」提交后进入后台「食谱审核」，审核通过才会写入菜品库；前台新增的字典选项进入后台「字典管理」审核，通过后才会在前台筛选与智能推荐里生效。图片、菜品、用户、设置等操作都实时写入 MySQL。后台请求同样走相对路径 `/api`、`/uploads`，由 Vite 代理转发，不写死 localhost。
 
 ## 运行
 
 ```bash
 npm install
-npm run dev
+npm run dev      # 开发：http://localhost:5174（同时监听局域网，其他设备用 http://你的局域网IP:5174）
+npm run build    # 打包到 dist/
+npm run preview  # 预览打包结果：http://localhost:4174（同样带 /api、/uploads 代理）
 ```
 
-默认地址 `http://localhost:5174/`（和前台同时运行时 Vite 会自动顺延端口，具体以控制台输出为准）。  
-登录账号：`admin`　密码：`123456`
+- 默认地址 `http://localhost:5174/`，端口已在 `vite.config.js` 中固定并 `strictPort: true`（被占用会直接报错，不会悄悄换端口）。  
+- 开发/预览时 Vite 会把 `/api`、`/uploads` 代理到 `http://localhost:3000`，局域网内使用 `http://你的IP:5174` 也是同源请求；生产环境用 Nginx 同源反代，或两种前后端分开部署时用 `.env.production` 的 `VITE_API_BASE_URL` 覆盖地址。  
+- 登录账号：`admin`　密码：`123456`
 
 ## 技术栈
 
@@ -27,7 +30,7 @@ npm run dev
 ## 目录结构（参考 manager-system 的后台架构）
 
 ```
-backend
+manner-system
 ├─ index.html                # <html class="dark"> 启用暗色主题
 ├─ package.json
 ├─ vite.config.js
@@ -36,12 +39,13 @@ backend
    ├─ App.vue                # <RouterView />
    ├─ router.js              # 路由表 + 登录守卫
    ├─ style.css              # 全局样式 + Element Plus 主题变量覆盖
-   ├─ mock/data.js           # 仅保留界面常量：字典维度 DICTIONARY_DIMENSIONS、推荐角色 SLOT_OPTIONS / SLOT_LABEL（旧静态数组已不再被页面使用）
+   ├─ mock/data.js           # 界面常量：字典维度、推荐角色等；另保留旧静态数组，仅被已停用的遗留页面 MyCategories.vue 引用
    ├─ api/index.js           # 后台接口封装（登录、概览、菜品、字典、食谱审核、管理员、前台用户、设置）
+   ├─ utils/adminAuth.js     # 后台登录态：token 与当前管理员信息的存取、角色判断（super_admin / editor）
    ├─ utils/request.js       # Axios 实例 + token 拦截器 + 响应拆包
    ├─ utils/normalize.js     # 后端返回字段 → 页面展示字段整理
    ├─ utils/url.js           # 后端静态资源 /uploads 地址拼接
-   ├─ utils/image.js         # 本地选图校验 + 压缩成 webp Blob（≤1200px、约 200KB 内），用于上传到后端
+   ├─ utils/image.js         # 本地选图校验 + canvas 压缩成 webp DataURL（最长边 1200px、约 200KB 内，不支持时回退 jpeg）；ImageUploader 转成 File 后上传到后端
    ├─ utils/emojiIcons.js    # emoji 关键字 → 本地 SVG 图标映射（预设列表、码点转换、回退图标）
    ├─ public/icons/emoji/    # 本地 SVG 图标（文件名 = emoji 码点），与前台共用同一套图标
    └─ components
@@ -59,7 +63,7 @@ backend
          ├─ MyCategories.vue # 旧分类管理（路由已重定向到字典管理）
          ├─ MyUsers.vue      # 管理员管理（后台管理员账号、角色、启用状态）
          ├─ MyAppUsers.vue   # 前台用户（前台注册用户列表、搜索、启用/禁用、查看上传的食谱）
-         └─ MySettings.vue   # 系统设置（表单 + 保存 / 恢复默认）
+         └─ MySettings.vue   # 系统设置（4 项设置表单 + 保存）
 ```
 
 ## 路由
@@ -97,7 +101,7 @@ backend
 - 入口：左侧菜单「食谱审核」（`/#/home/recipe-audit`），数据来自后端 `GET /api/admin/recipes`（数据库 `recipe_submission`，待审核 / 已通过 / 已驳回）。
 - 列表：支持按食谱名 / 提交人搜索、按状态筛选、分页；顶部统计待审核 / 已通过 / 已驳回数量。
 - 查看详情弹窗：完整展示食谱的基本信息（口味、类型、辣度、难度、场景、主要食材）、所需食材、烹饪步骤（带序号）、小贴士，以及已驳回时的驳回原因。
-- 操作：**通过**（二次确认 → `POST /api/admin/recipes/:id/approve`，后端在一个事务里写入 `dish` 及各类关联表、厨师步骤/小贴士，并上架） / **驳回**（必填原因 → `POST /api/admin/recipes/:id/reject`，写回 `reject_reason`）；前台「个人中心 → 我的食谱」会显示对应状态与驳回原因。
+- 操作：**通过**（二次确认 → `POST /api/admin/recipes/:id/approve`，后端在一个事务里写入 `dish` 及各类关联表、烹饪步骤/小贴士，并上架） / **驳回**（必填原因 → `POST /api/admin/recipes/:id/reject`，写回 `reject_reason`）；前台「个人中心 → 我的食谱」会显示对应状态与驳回原因。
 
 ## 字典管理
 
@@ -111,7 +115,7 @@ backend
 ## 系统设置（4 项）
 
 - 后台设置页与接口只保留 4 项真实生效设置：站点名称 `siteName`、首页标语 `slogan`、前台显示热量 `showKcal`、图片大小上限 `uploadLimit`（1~20MB）。
-- 保存后：前台站点名称/首页标语/热量开关通过 `GET /api/settings` 读取并渲染；上传接口按 `uploadLimit` 限制图片大小。
+- 保存后：前台会通过 `GET /api/settings` 读取并渲染站点名称/首页标语/热量开关（前台启动、切换路由或切回标签页时重新拉取，不需要整页刷新）；上传接口按 `uploadLimit` 限制图片大小。
 
 ## 接口对接说明
 

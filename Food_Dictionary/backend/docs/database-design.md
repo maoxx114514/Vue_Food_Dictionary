@@ -74,9 +74,9 @@ dish ──< dish_tip（小贴士）
 | 列 | 类型 | 说明 |
 | --- | --- | --- |
 | `id` | INT UNSIGNED PK | 用户 ID |
-| `username` | VARCHAR(32) UNIQUE | 用户名，2~16 位中文/字母/数字/下划线 |
+| `username` | VARCHAR(32) UNIQUE | 登录账号，2~16 位中文/字母/数字/下划线（注册时用户填写） |
 | `password_hash` | VARCHAR(100) | bcrypt 密码哈希 |
-| `nickname` | VARCHAR(32) | 昵称（1~12 字） |
+| `nickname` | VARCHAR(32) | 昵称（1~12 字），注册时由用户单独填写 |
 | `avatar_type` | TINYINT | 1=预设 SVG 图标（存图标关键字）/<br>2=图片（存 URL） |
 | `avatar_value` | VARCHAR(255) | 图标关键字（如 `👤`）或头像图片 URL |
 | `security_question` | VARCHAR(100) | 密保问题（找回密码用） |
@@ -232,7 +232,7 @@ dish ──< dish_tip（小贴士）
 | `sort` | 排序 |
 | `updated_at` | 更新时间 |
 
-初始 4 项：站点名称（一日食光）、首页标语（今天吃什么？）、前台显示热量（true）、图片大小上限（10 MB）；全部在后台「系统设置」可改并实时生效（前台通过公开接口 `GET /api/settings` 读取）。
+初始 4 项：站点名称（一日食光）、首页标语（今天吃什么？）、前台显示热量（true）、图片大小上限（10 MB）；全部在后台「系统设置」可改，前台通过公开接口 `GET /api/settings` 读取（启动、切换路由、切回标签页时重新拉取）。
 
 ---
 

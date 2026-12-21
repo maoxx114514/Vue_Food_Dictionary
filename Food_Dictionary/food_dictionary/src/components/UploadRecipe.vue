@@ -378,7 +378,7 @@ function cancel() {
                         : '分享你的拿手菜：填好基本信息、所需食材、烹饪步骤和小贴士，提交后等待后台审核。' }}
                 </p>
             </div>
-            <span class="upload-author">提交人：{{ user.profile.nickname || user.username }}</span>
+            <span class="upload-author">提交人：{{ user.profile.nickname || user.profile.username }}</span>
         </header>
 
         <div class="upload-notice">

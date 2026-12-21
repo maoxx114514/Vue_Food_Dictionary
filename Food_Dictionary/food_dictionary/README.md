@@ -2,17 +2,21 @@
 
 一个用 **Vue 3 + Vue Router + Pinia + Element Plus + Axios** 写的菜品浏览网站：注册登录后可以看首页轮播、智能推荐随机抽菜（三菜一汤 / 外卖）、按口味找菜（全部餐食）、点击菜品卡片查看烹饪教学，并支持菜品点赞 / 收藏 / 浏览记录、上传自己的食谱（进入 manner-system 后台审核）、自定义分类/口味/菜品类型等选项，以及修改头像昵称的个人中心。
 
-> 数据来自 `../backend` 的 Express 接口（默认 `http://localhost:3000`）和 MySQL（`food_dictionary`，端口 3308），不再使用静态 JSON 或 localStorage 演示数据。
+> 数据来自 `../backend` 的 Express 接口（默认端口 3000）和 MySQL（`food_dictionary`，端口 3308），不再使用静态 JSON 或 localStorage 演示数据。前端请求一律走相对路径 `/api`、`/uploads`，由 Vite 代理（开发/预览）或 Nginx 反向代理（部署）转发到后端，代码里不写死 localhost。
 
 ## 启动
 
 ```bash
 # 先启动后端（见 ../backend/README.md，默认端口 3000、MySQL 3308）
 npm install
-npm run dev      # 开发：http://localhost:5173
+npm run dev      # 开发：http://localhost:5173（同时监听局域网，其他设备用 http://你的局域网IP:5173）
 npm run build    # 打包到 dist/
-npm run preview  # 预览打包结果
+npm run preview  # 预览打包结果：http://localhost:4173（同样带 /api、/uploads 代理）
 ```
+
+- 开发/预览时 Vite 会把 `/api`、`/uploads` 代理到 `http://localhost:3000`（见 `vite.config.js`），所以局域网内其他设备用 `http://你的IP:5173` 访问也是同源请求，不需要配置 CORS 或改前端代码。
+- 前后端分别部署在不同域名时，在项目根目录 `.env.production` 写 `VITE_API_BASE_URL=https://api.你的域名`（默认留空 = 相对路径）。
+- 生产环境用 Nginx 同源转发即可：`/api/`、`/uploads/` 反代到后端 `127.0.0.1:3000`，其余交给 `dist/` 静态文件。
 
 演示账号：`admin` / `123456`（也可在登录页注册新账号，密保问题用于找回密码）。
 
@@ -42,11 +46,11 @@ src/
 │   └── upload.js          # 图片上传（multipart/form-data）
 ├── utils/
 │   ├── request.js         # Axios 实例 + 拦截器
-│   ├── url.js             # 后端地址（默认 http://localhost:3000）与 /uploads 资源 URL 拼接
+│   ├── url.js             # 后端地址（默认留空 = 相对路径，可用 VITE_API_BASE_URL 覆盖）与 /uploads 资源 URL 拼接
 │   ├── normalize.js       # 后端数据 → 前端组件字段整理
 │   ├── avatar.js          # 预设头像关键字（emoji 字符串）与头像类型判断
 │   ├── emojiIcons.js      # emoji 关键字 → 本地 SVG 图标映射
-│   └── image.js           # 本地选图校验 + 压缩成 webp（≤1200px、约 200KB）
+│   └── image.js           # 本地选图校验 + 压缩成 webp（≤1200px、约 200KB；不支持 webp 时回退 jpeg）
 ├── stores/
 │   ├── user.js            # 登录状态、token、个人资料、改密/改名/密保重置（接口）
 │   ├── dish.js            # 已上架菜品（GET /api/dishes）
@@ -57,6 +61,7 @@ src/
 │   └── settings.js        # 站点设置（GET /api/settings）
 ├── data/
 │   ├── dictionary.js      # 字典维度/种子/推荐角色/海鲜关键词等常量
+│   ├── options.js         # 难度/排序等固定选项（由 dictionary.js 种子派生）
 │   └── securityQuestions.js # 注册时可选的密保问题
 ├── components/
 │   ├── Home.vue           # 主站布局：顶栏 + 子页面出口 + 底部文案
@@ -65,7 +70,7 @@ src/
 │   ├── DishCard.vue       # 菜品卡片（含点赞 / 收藏按钮，可按需隐藏按钮）
 │   ├── DishTutorial.vue   # 烹饪教学弹窗（食材/步骤/贴士，打开时记录浏览）
 │   ├── Login.vue          # 登录页（含加载动画、注册与忘记密码入口）
-│   ├── Register.vue       # 注册页：用户名/密码/密保问题/答案
+│   ├── Register.vue       # 注册页：账号/昵称/密码/密保问题/答案
 │   ├── ForgotPassword.vue # 忘记密码：用户名 → 密保问题 → 重置密码
 │   ├── Recommend.vue      # 智能推荐：三菜一汤 / 外卖随机抽菜
 │   ├── UploadRecipe.vue   # 上传 / 编辑食谱：基本信息、所需食材、动态步骤、小贴士、自定义选项
@@ -100,7 +105,7 @@ docs/dish-attributes.md    # 菜品属性清单（字段/枚举/16 道菜关键�
 ## 数据与筛选规则
 
 - 菜品数据通过 Axios 请求后端 `GET /api/dishes`（返回 `{ code, message, data: { items, total, page, pageSize } }`，仅已上架菜品）。
-- 首页分类、全部餐食筛选、智能推荐、上传页的候选项都来自后端动态字典（`GET /api/dictionaries`，仅 `approved`）；用户在上传页新增的自定义选项调用 `POST /api/dictionaries/custom` 进入 `pending`，只在自己的表单里显示「待审」并选中，后台审核通过后才会出现在筛选/推荐里。
+- 首页分类、全部餐食筛选、智能推荐、上传页的候选项都来自后端动态字典（`GET /api/dictionaries`，仅 `approved`）；用户在上传页新增的自定义选项调用 `POST /api/dictionaries/custom` 进入 `pending`，只在自己的表单里显示「待审」并可勾选，后台审核通过后才会出现在筛选/推荐里。注意：因后端采用方案 A，提交食谱时若仍引用 `pending` 选项会被后端拒绝（400），需等后台审核通过后再提交。
 - 「全部餐食」筛选规则：口味单选；食材多选（需同时包含）；场景多选（满足任一即可）；难度单选；条件之间是「与」关系，支持关键词搜索和排序。筛选在前端基于已加载的已上架菜品完成。
 - 点击菜品卡片弹出 `DishTutorial` 教学弹窗（所需食材、烹饪步骤、小贴士），同时调用接口记录浏览历史。
 
@@ -108,14 +113,14 @@ docs/dish-attributes.md    # 菜品属性清单（字段/枚举/16 道菜关键�
 
 - 入口：顶栏「上传食谱」，或「个人中心 → 我的食谱 → 上传新食谱 / 上传我的食谱」。
 - 表单：基本信息（名称、图标、分类、口味、菜品类型、主要食材、场景、难度、辣度、标签、热量、耗时、参考价格、角标、菜品图片）、所需食材（多行「食材 + 用量」）、烹饪步骤（自定义添加/删除/上下移动）、小贴士（多条）。
-- 菜品图片：点击「添加图片」在本地选图（jpg / png / webp），前端校验大小（上限来自后台系统设置 `uploadLimit`，默认 10MB）并压缩为 webp（≤1200px、约 200KB），调用 `POST /api/upload/image`（multipart，`file` 字段）上传到后端 `uploads/`，提交食谱时只传返回的文件路径（如 `/uploads/202612/xxx.webp`）；留空则显示所选本地 SVG 图标。
+- 菜品图片：点击「添加图片」在本地选图（jpg / png / webp），前端校验大小（上限来自后台系统设置 `uploadLimit`，默认 10MB）并压缩为 webp（≤1200px、约 200KB，不支持时回退 jpeg），调用 `POST /api/upload/image`（multipart，`file` 字段）上传到后端 `uploads/`，提交食谱时只传返回的文件路径（如 `/uploads/202612/xxx.webp`）；留空则显示所选本地 SVG 图标。
 - 提交调用 `POST /api/recipes`（需登录），后端校验引用的字典项必须全部为 `approved`，保存为 `recipe_submission`（pending）并返回；「个人中心 → 我的食谱」调用 `GET /api/recipes/mine` 展示状态（待审核 / 已通过 / 已驳回）、提交时间、驳回原因、编辑、删除（已通过的不能编辑/删除）。编辑后重新提交会重置为待审核。
 - 管理员在后台「食谱审核」通过后，后端把食谱写入菜品库并记录关联的分类/口味/类型/食材/场景/食材清单/步骤/小贴士，前台「全部餐食」「首页」刷新即可看到新菜。
 
 ## 个人中心与互动
 
 - 入口：顶栏右上角「头像 + 昵称」点击进入 `/home/profile`。
-- 昵称修改（1~12 字）、头像更换（12 个本地 SVG 头像或上传本地图片经上传接口保存 URL）、修改用户名（2~16 位中文/字母/数字/下划线，需输入当前密码）、修改密码（需原密码，6~20 位）全部调用 `/api/auth/*` 接口。
+- 昵称修改（1~12 字）、头像更换（12 个本地 SVG 头像或上传本地图片经上传接口保存 URL）、修改用户名（2~16 位中文/字母/数字/下划线，需输入当前密码）、修改密码（需原密码，至少 6 位）全部调用 `/api/auth/*` 接口。
 - 点赞 / 收藏：每张菜品卡片切换点赞/收藏，调用后端接口并写入 `user_like` / `user_favorite`。
 - 浏览记录：打开烹饪教学弹窗时调用 `POST /api/interactions/history`，同一道菜去重并置顶，最多保留最近 10 条；可一键清空。
 - 个人中心四个 Tab：点赞、收藏、浏览记录、我的食谱。未审核通过的食谱卡片不显示点赞/收藏按钮。
@@ -123,16 +128,17 @@ docs/dish-attributes.md    # 菜品属性清单（字段/枚举/16 道菜关键�
 ## 登录、注册与找回密码
 
 - 入口：登录页底部「还没有账号？点这里注册」/「忘记密码」，路由 `/register`、`/forgot`（未登录可访问）。
-- 注册（`Register.vue`）必填：用户名（2~16 位）、密码（6~20 位）与确认密码、密保问题（预设或自定义，≤30 字）、密保答案（≤30 字）；调用 `POST /api/auth/register` 写入 `app_user`，密码由后端 bcrypt 加密保存。
+- 注册（`Register.vue`）必填：账号（2~16 位中文/字母/数字/下划线，用于登录）、昵称（1~12 字，显示在页面上）、密码（至少 6 位）与确认密码、密保问题（预设或自定义，后端上限 50 字）、密保答案（页面输入上限 30 字）；调用 `POST /api/auth/register` 写入 `app_user`，密码与密保答案由后端 bcrypt 加密保存。
 - 忘记密码（`ForgotPassword.vue`）两步：输入用户名 → `GET /api/auth/password-question` 返回密保问题；回答答案（去首尾空格、忽略大小写）+ 设置新密码 → `POST /api/auth/reset-password`。
 - 默认账号 `admin / 123456` 的密保问题为「你最喜欢的菜是什么？」，答案「番茄炒蛋」。
 
-## 站点设置（后台可改，前台实时生效）
+## 站点设置（后台可改，前台自动同步）
 
 - 后台「系统设置」只保留 4 项：站点名称、首页标语、前台显示热量、图片大小上限（MB）。
 - 前台启动时调用 `GET /api/settings`：站点名称显示在顶栏 logo，首页标语显示在首页大标题，前台显示热量开关控制菜品卡片是否显示热量，上传图片大小上限用于选图校验与提示。
+- 之后每次路由切换或切回标签页时也会重新拉取设置，所以后台保存后，前台切换页面或切回标签页即可看到变化（无需整页刷新，也不是推送式实时）。
 
 ## 说明
 
-- 所有接口统一前缀 `http://localhost:3000/api`，返回格式 `{ code, message, data }`；请求拦截器自动带上 `Authorization: Bearer <token>`（前台与后台 token 互相隔离）。
+- 所有接口统一走相对前缀 `/api`（开发时由 Vite 代理到后端 3000 端口，部署时由 Nginx 反代或 `VITE_API_BASE_URL` 指定），返回格式 `{ code, message, data }`；请求拦截器自动带上 `Authorization: Bearer <token>`（前台与后台 token 互相隔离）。
 - 数据库设计见 `../backend/docs/database-design.md`，后端接口见 `../backend/README.md`。

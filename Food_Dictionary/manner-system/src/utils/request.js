@@ -29,7 +29,7 @@ request.interceptors.response.use(
         if (!message) {
             if (error?.response) message = `请求失败（状态码 ${error.response.status}）`
             else if (error?.code === 'ECONNABORTED') message = '请求超时，请稍后重试'
-            else message = '网络连接失败，请确认后端服务已启动（默认 http://localhost:3000）'
+            else message = '网络连接失败，请确认后端服务已启动（默认端口 3000）'
         }
         if (error?.response?.status === 401) {
             localStorage.removeItem('token')

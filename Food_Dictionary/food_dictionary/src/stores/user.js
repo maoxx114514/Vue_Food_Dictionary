@@ -113,17 +113,22 @@ export const useUserStore = defineStore('user', () => {
         }
     }
 
-    async function register({ username, password, confirmPassword, nickname, question, answer }) {
+    async function register({ username, nickname, password, confirmPassword, question, answer }) {
         try {
+            // 注册时用户分别填写登录账号（username）和昵称（nickname）
             const res = await authApi.register({
                 username,
+                nickname,
                 password,
                 confirmPassword: confirmPassword || password,
-                nickname: nickname || username,
                 securityQuestion: question,
                 securityAnswer: answer
             })
-            return { ok: true, username: res?.user?.username || username }
+            return {
+                ok: true,
+                username: res?.user?.username || username,
+                nickname: res?.user?.nickname || nickname
+            }
         } catch (err) {
             return { ok: false, message: err?.message || '注册失败，请稍后再试' }
         }

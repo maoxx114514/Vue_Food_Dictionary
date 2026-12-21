@@ -1,6 +1,6 @@
 # 一日食光 · 后端（Express + MySQL）
 
-后端接口服务，运行在 **http://localhost:3000**，数据库为 phpStudy 的 MySQL 5.7.26（端口 **3308**，数据库 `food_dictionary`）。前台（`food_dictionary`，5173）和后台（`manner-system`，5174）都已接入本接口，完整流程「注册/登录 → 上传食谱（图片上传 + 字典自定义）→ 后台审核 → 通过后写入菜品库 → 前台展示」已跑通。
+后端接口服务，运行在 **http://localhost:3000**，数据库为 phpStudy 的 MySQL 5.7.26（端口 **3308**，数据库 `food_dictionary`）。前台（`food_dictionary`，5173）和后台（`manner-system`，5174）都已接入本接口，完整流程「注册/登录 → 上传食谱（图片上传 + 字典自定义）→ 后台审核 → 通过后写入菜品库 → 前台展示」已跑通。两个前端默认使用相对路径 `/api`、`/uploads`，由各自的 Vite 代理转发到本服务（开发/预览）或由 Nginx 同源反代（部署），无需在前端写死 localhost。
 
 ## 文档与脚本
 
@@ -26,11 +26,11 @@ npm start         # node src/index.js
 | --- | --- | --- |
 | `PORT` | `3000` | 接口端口 |
 | `DB_HOST` / `DB_PORT` | `127.0.0.1` / `3308` | MySQL 地址 |
-| `DB_USER` / `DB_PASSWORD` | `root` / `123456` | 本机 phpStudy 的账号密码 |
+| `DB_USER` / `DB_PASSWORD` | `root` / 占位符 `your_mysql_password` | 本机 phpStudy 的账号密码（项目本机 `.env` 里是 `root / 123456`） |
 | `DB_NAME` | `food_dictionary` | 数据库名 |
 | `JWT_SECRET` | 本地演示密钥 | 上线务必更换 |
 | `JWT_USER_EXPIRES` / `JWT_ADMIN_EXPIRES` | `7d` / `12h` | 前台 / 后台 token 有效期 |
-| `CORS_ORIGIN` | 5173/5174 的 localhost 与 127.0.0.1 | 允许跨域的前端地址（逗号分隔） |
+| `CORS_ORIGIN` | `http://localhost:5173,http://localhost:5174`（模板默认） | 允许跨域的前端地址（逗号分隔，留空=允许所有来源）。仅当前端直连后端（设置了 `VITE_API_BASE_URL`）时才用到；开发/预览经 Vite 代理属于同源请求。本机 `.env` 里还额外加了 `127.0.0.1` 的两个地址 |
 | `UPLOAD_MAX_MB` | `10` | 单张图片大小上限的兜底值（MB）；后台「系统设置」里的图片大小上限优先 |
 
 ## 默认账号（来自 init.sql）
@@ -49,7 +49,8 @@ npm start         # node src/index.js
 - 基础：`GET /api/health`（检测数据库连接）
 - 站点设置：`GET /api/settings`（公开，返回 `siteName / slogan / showKcal / uploadLimit` 四项）
 - 前台认证与资料（`/api/auth`）
-  - `POST /register`、`POST /login`、`GET /me`（需 token）
+  - `POST /register`：请求字段 `username`（登录账号，2~16 位中文/字母/数字/下划线，需唯一）、`nickname`（昵称，1~12 字）、`password`、`confirmPassword`、`securityQuestion`、`securityAnswer`；响应中返回 `{ token, user }`
+  - `POST /login`、`GET /me`（需 token）
   - `PUT /profile`（昵称、头像；头像只接受 emoji 或已上传图片 URL）
   - `PUT /username`、`PUT /password`（都需要当前密码）
   - `GET /password-question?username=`、`POST /reset-password`（用密保问题重置）
@@ -89,18 +90,18 @@ npm start         # node src/index.js
 - 方案 A：提交 / 修改食谱时引用的分类、口味、菜品类型、食材、场景都必须是 `approved` 状态，否则返回 400 并提示等待审核。
 - 前台与后台的 token 互相隔离（payload 里 `typ: user | admin`），互相调用对方的受保护接口都会 401。
 - 后台角色：`super_admin`（全部）、`editor`（除管理员管理外的写操作）、`guest`（只读）。不能停用/删除当前登录自己；不能删掉最后一个启用的 super_admin。
-- 食谱审核通过后，投稿状态变为 `approved` 并记录 `reviewed_by_admin_id / reviewed_at / approved_dish_id`；详情接口会返回 `submittedAt`、`rejectReason`、`canEdit/canDelete` 等给前端。
+- 食谱审核通过后，投稿状态变为 `approved` 并记录 `reviewed_by_admin_id / reviewed_at / approved_dish_id`；详情接口会返回 `submittedAt`、`rejectReason`、`reviewedBy`、`reviewedAt`、`approvedDishId` 等字段；是否可编辑/删除由前端按状态自行判断（后端未提供 `canEdit/canDelete`）。
 
 ## 图片上传说明
 
 - 推荐先调 `POST /api/upload/image` 上传图片拿到 `url`，再提交食谱 / 菜品时只传这个 URL（数据库存的是路径，不是 base64）。
-- 前端上传前可以用 canvas 压缩成 webp 再 FormData 上传（与现在前端 `ImageCompressor` 行为一致）。
+- 前端上传前用 canvas 压缩成 webp（实现位于 `food_dictionary/src/utils/image.js`、`manner-system/src/utils/image.js`，由各自的 `ImageUploader.vue` 转成 File 后用 FormData 上传）。
 - `uploads/` 目录通过 Express 静态托管：`http://localhost:3000/uploads/...`。
 
 ## 联调提示
 
-- 前台开发服务器（5173）和后台（5174）已在 `.env` 的 `CORS_ORIGIN` 白名单里；如果改了端口记得更新 `.env`。
+- 开发/预览时两个前端通过 Vite 代理把 `/api`、`/uploads` 转发到 3000 端口（同源请求，不依赖 CORS）；只有在前端 `.env.production` 里设置 `VITE_API_BASE_URL` 直连后端时，才需要把前端地址加入 `CORS_ORIGIN`（`.env.example` 模板为 localhost，本机 `.env` 另含 `127.0.0.1`）。如果改了前端或后端端口，记得同步更新 Vite 代理目标和 `CORS_ORIGIN`。
 - 启动日志出现 `无法连接 MySQL` 时，先确认 phpStudy 的 MySQL 已启动且端口是 3308、`.env` 里账号密码正确。
-- 两家前端（前台 5173、后台 5174）已经改用这里的接口；原有的 `manner-system/src/mock/data.js` 仅保留字典维度/推荐角色等界面常量，`food_dictionary/public/api/dishes.json` 已不再被页面使用。
+- 两家前端（前台 5173、后台 5174）已经改用这里的接口；`manner-system/src/mock/data.js` 仍保留旧静态数组，但仅被已重定向停用的遗留页面 `MyCategories.vue` 引用（其余页面不再使用）；`food_dictionary/public/api/dishes.json` 已不再被页面使用。
 - 图片上传接口：`POST /api/upload/image` 使用 `multipart/form-data` 的 `file` 字段，前端默认先压缩成 webp 再上传，数据库只保存 `/uploads/...` 路径；大小上限读取后台「系统设置」的 `uploadLimit`。
 - 账号数据：前台默认账号 `admin / 123456` 保存在 `app_user`；后台管理员在 `admin_user`（admin / editor / guest，密码均为 123456）。

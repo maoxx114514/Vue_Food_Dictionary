@@ -110,7 +110,7 @@
 
 ## 五、个人中心与互动表（已实现）
 
-- `app_user`（前台用户账号）：主键 `id`、`username`（唯一，2~16 位中文/字母/数字/下划线）、`password_hash`（bcrypt）、`nickname`、`avatar_type`（emoji / image）、`avatar_value`（emoji 字符或图片 URL）、`security_question`、`security_answer_hash`、`status`（启用/禁用）、`created_at`、`updated_at`；修改用户名时按 `id` 关联，昵称/点赞等无需迁移。
+- `app_user`（前台用户账号）：主键 `id`、`username`（唯一，登录账号，2~16 位中文/字母/数字/下划线，注册时用户填写）、`password_hash`（bcrypt）、`nickname`（昵称，1~12 字，注册时用户单独填写）、`avatar_type`（emoji / image）、`avatar_value`（emoji 字符或图片 URL）、`security_question`、`security_answer_hash`、`status`（启用/禁用）、`created_at`、`updated_at`；修改用户名时按 `id` 关联，昵称/点赞等无需迁移。
 - `user_like`（点赞）：`user_id`、`dish_id`、`created_at`，`(user_id, dish_id)` 唯一；查询按时间倒序。
 - `user_favorite`（收藏）：同 `user_like` 结构，`(user_id, dish_id)` 唯一。
 - `user_browse_history`（浏览记录）：`user_id`、`dish_id`、`viewed_at`；**每个用户最多保留最近 10 条**，同一道菜重复浏览时更新 `viewed_at` 并置顶；查询按 `viewed_at DESC LIMIT 10`。

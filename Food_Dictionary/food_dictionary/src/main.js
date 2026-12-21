@@ -33,4 +33,12 @@ async function bootstrap() {
     app.mount('#app')
 }
 
+/* 后台修改系统设置后，前台不需要整页刷新：路由切换或重新回到本标签页时重新拉一次设置 */
+router.afterEach(() => {
+    useSettingsStore(pinia).load()
+})
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') useSettingsStore(pinia).load()
+})
+
 bootstrap()

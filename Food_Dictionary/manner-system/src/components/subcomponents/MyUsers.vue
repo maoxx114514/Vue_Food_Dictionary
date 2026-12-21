@@ -130,7 +130,7 @@ const rules = computed(() => ({
         ? []
         : [
             { required: true, message: '请输入初始密码', trigger: 'blur' },
-            { min: 6, max: 20, message: '密码长度 6~20 位', trigger: 'blur' }
+            { min: 6, message: '密码太短了，至少需要 6 位', trigger: 'blur' }
         ]
 }))
 
@@ -250,7 +250,7 @@ const resetForm = reactive({ password: '', confirm: '' })
 const resetRules = {
     password: [
         { required: true, message: '请输入新密码', trigger: 'blur' },
-        { min: 6, max: 20, message: '密码长度 6~20 位', trigger: 'blur' }
+        { min: 6, message: '密码太短了，至少需要 6 位', trigger: 'blur' }
     ],
     confirm: [
         { required: true, message: '请再次输入新密码', trigger: 'blur' },
@@ -456,12 +456,12 @@ onMounted(() => {
                 </el-form-item>
 
                 <el-form-item v-if="!isEdit" label="初始密码" prop="password">
-                    <el-input v-model="form.password" type="password" show-password maxlength="20"
-                        placeholder="6~20 位" />
+                    <el-input v-model="form.password" type="password" show-password
+                        placeholder="至少 6 位" />
                 </el-form-item>
 
                 <el-form-item v-if="!isEdit" label="确认密码" prop="confirmPassword" :rules="[confirmRule]">
-                    <el-input v-model="form.confirmPassword" type="password" show-password maxlength="20"
+                    <el-input v-model="form.confirmPassword" type="password" show-password
                         placeholder="请再次输入密码" />
                 </el-form-item>
 
@@ -491,14 +491,14 @@ onMounted(() => {
 
         <!-- 重置密码 -->
         <el-dialog v-model="resetVisible" title="重置密码" width="460px" :close-on-click-modal="false">
-            <p class="reset-tip">为管理员「{{ resetRow?.username }}」设置新密码（6~20 位）：</p>
+            <p class="reset-tip">为管理员「{{ resetRow?.username }}」设置新密码（至少 6 位）：</p>
             <el-form ref="resetFormRef" :model="resetForm" :rules="resetRules" label-width="92px">
                 <el-form-item label="新密码" prop="password">
-                    <el-input v-model="resetForm.password" type="password" show-password maxlength="20"
-                        placeholder="请输入新密码" />
+                    <el-input v-model="resetForm.password" type="password" show-password
+                        placeholder="至少 6 位" />
                 </el-form-item>
                 <el-form-item label="确认密码" prop="confirm">
-                    <el-input v-model="resetForm.confirm" type="password" show-password maxlength="20"
+                    <el-input v-model="resetForm.confirm" type="password" show-password
                         placeholder="请再次输入新密码" />
                 </el-form-item>
             </el-form>

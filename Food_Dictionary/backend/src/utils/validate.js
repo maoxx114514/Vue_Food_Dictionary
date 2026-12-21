@@ -128,7 +128,8 @@ export function assertPassword(value, label = '密码', { required = true } = {}
   }
   const pwd = String(value)
   const len = Array.from(pwd).length
-  if (len < 6 || len > 20) throw new ApiError(400, `${label}长度需为 6~20 位`)
+  // 密码只限制最小长度 6 位，不限制最大长度
+  if (len < 6) throw new ApiError(400, `${label}太短了，至少需要 6 位`)
   return pwd
 }
 

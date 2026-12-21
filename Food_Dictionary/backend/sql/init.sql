@@ -58,9 +58,9 @@ CREATE TABLE `admin_user` (
 /* ---------- 2. 前台用户 app_user ---------- */
 CREATE TABLE `app_user` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '用户ID',
-  `username` VARCHAR(32) NOT NULL COMMENT '用户名（登录名，2~16位）',
+  `username` VARCHAR(32) NOT NULL COMMENT '登录账号（2~16位中文/字母/数字/下划线）',
   `password_hash` VARCHAR(100) NOT NULL COMMENT 'bcrypt 密码哈希',
-  `nickname` VARCHAR(32) NOT NULL DEFAULT '' COMMENT '昵称（1~12字）',
+  `nickname` VARCHAR(32) NOT NULL DEFAULT '' COMMENT '昵称（1~12字，注册时填写）',
   `avatar_type` TINYINT NOT NULL DEFAULT 1 COMMENT '1=预设SVG图标 2=图片URL',
   `avatar_value` VARCHAR(255) NOT NULL DEFAULT '👤' COMMENT '图标关键字或图片地址',
   `security_question` VARCHAR(100) NOT NULL DEFAULT '' COMMENT '密保问题',

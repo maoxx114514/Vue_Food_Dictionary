@@ -176,7 +176,7 @@ async function submitUsernameChange() {
             return
         }
         usernameDialogVisible.value = false
-        ElMessage.success(`用户名已修改为「${user.username}」`)
+        ElMessage.success(`用户名已修改为「${user.profile.username}」`)
     } finally {
         submittingUsername.value = false
     }
@@ -192,7 +192,10 @@ const passwordForm = reactive({
 })
 const passwordRules = {
     currentPassword: [{ required: true, message: '请输入原密码', trigger: 'blur' }],
-    newPassword: [{ required: true, message: '请输入新密码', trigger: 'blur' }],
+    newPassword: [
+        { required: true, message: '请输入新密码', trigger: 'blur' },
+        { min: 6, message: '新密码太短了，至少需要 6 位', trigger: 'blur' }
+    ],
     confirmPassword: [{ required: true, message: '请再次输入新密码', trigger: 'blur' }]
 }
 
@@ -407,7 +410,7 @@ onMounted(() => {
                 <div class="me-info">
                     <template v-if="!editing">
                         <div class="me-name-row">
-                            <h3 class="me-name">{{ user.profile.nickname || user.username || 'admin' }}</h3>
+                            <h3 class="me-name">{{ user.profile.nickname || user.profile.username || '未登录' }}</h3>
                             <el-button link type="primary" @click="startEditNickname">编辑昵称</el-button>
                         </div>
                     </template>
@@ -420,7 +423,7 @@ onMounted(() => {
                         </div>
                     </template>
                     <div class="me-account-row">
-                        <p class="me-sub">账号：{{ user.username }}</p>
+                        <p class="me-sub">账号：{{ user.profile.username }}</p>
                         <div class="account-actions">
                             <el-button round @click="openUsernameDialog">修改用户名</el-button>
                             <el-button round @click="openPasswordDialog">修改密码</el-button>
@@ -574,7 +577,7 @@ onMounted(() => {
                         placeholder="请输入当前密码，用于验证身份" autocomplete="current-password"
                         @keyup.enter="submitUsernameChange" />
                 </el-form-item>
-                <p class="account-tip">修改后顶栏会立即显示新用户名，昵称、头像、点赞、收藏和浏览记录会一起迁移；下次登录请使用新用户名。</p>
+                <p class="account-tip">修改的是登录账号（username）；昵称、头像等不受影响，下次登录请使用新账号。</p>
             </el-form>
             <template #footer>
                 <div class="account-dialog-footer">
@@ -590,7 +593,7 @@ onMounted(() => {
             <template #header>
                 <div class="account-dialog-head">
                     <h4>修改密码</h4>
-                    <p>先输入原密码验证身份，新密码 6~20 位</p>
+                    <p>先输入原密码验证身份，新密码至少 6 位</p>
                 </div>
             </template>
             <el-form ref="passwordFormRef" class="account-form" :model="passwordForm" :rules="passwordRules"
@@ -602,7 +605,7 @@ onMounted(() => {
                 </el-form-item>
                 <el-form-item label="新密码" prop="newPassword">
                     <el-input v-model.trim="passwordForm.newPassword" type="password" show-password
-                        placeholder="6~20 位，不能和原密码相同" autocomplete="new-password"
+                        placeholder="至少 6 位，不能和原密码相同" autocomplete="new-password"
                         @keyup.enter="submitPasswordChange" />
                 </el-form-item>
                 <el-form-item label="确认新密码" prop="confirmPassword">

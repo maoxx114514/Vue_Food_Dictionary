@@ -38,10 +38,10 @@ const groups = computed(() => [
 ].map((g) => ({ ...g, items: g.keys.filter((k) => items.value.includes(k)) })).filter((g) => g.items.length))
 
 function applyToForm(parsed) {
-    form.siteName = parsed.siteName
-    form.slogan = parsed.slogan
-    form.showKcal = parsed.showKcal.section === 'bool' ? parsed.showKcal.value : true
-    form.uploadLimit = parsed.uploadLimit.section === 'num' ? parsed.uploadLimit.value : 10
+    form.siteName = parsed.siteName?.value ?? ''
+    form.slogan = parsed.slogan?.value ?? ''
+    form.showKcal = parsed.showKcal?.section === 'bool' ? parsed.showKcal.value : true
+    form.uploadLimit = parsed.uploadLimit?.section === 'num' ? parsed.uploadLimit.value : 10
 }
 
 function applySettings(rows) {

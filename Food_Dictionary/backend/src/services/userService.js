@@ -31,7 +31,10 @@ function normalizeNickname(value) {
 }
 
 export async function register(payload = {}) {
+  // 注册时用户分别填写登录账号（username）和昵称（nickname）
   const username = assertUsername(payload.username)
+  const nickname = normalizeNickname(payload.nickname)
+  if (!nickname) throw new ApiError(400, '请输入昵称')
   const password = assertPassword(payload.password, '密码')
   if (payload.confirmPassword !== undefined && payload.confirmPassword !== password) {
     throw new ApiError(400, '两次输入的密码不一致')
@@ -40,17 +43,21 @@ export async function register(payload = {}) {
   const answerRaw = String(payload.securityAnswer ?? '').trim()
   if (!answerRaw) throw new ApiError(400, '请填写密保答案')
   if (Array.from(answerRaw).length > 50) throw new ApiError(400, '密保答案最多 50 个字')
-  const nickname = normalizeNickname(payload.nickname) || username
 
   const existing = await queryOne('SELECT id FROM app_user WHERE username = ? LIMIT 1', [username])
-  if (existing) throw new ApiError(409, '该用户名已被注册，请换一个')
-
-  const result = await query(
-    `INSERT INTO app_user
-      (username, password_hash, nickname, avatar_type, avatar_value, security_question, security_answer_hash, status)
-     VALUES (?, ?, ?, 1, ?, ?, ?, 1)`,
-    [username, hash(password), nickname, DEFAULT_AVATAR, securityQuestion, hash(normalizeAnswer(answerRaw))]
-  )
+  if (existing) throw new ApiError(409, '该账号已被使用，请换一个')
+  let result
+  try {
+    result = await query(
+      `INSERT INTO app_user
+        (username, password_hash, nickname, avatar_type, avatar_value, security_question, security_answer_hash, status)
+       VALUES (?, ?, ?, 1, ?, ?, ?, 1)`,
+      [username, hash(password), nickname, DEFAULT_AVATAR, securityQuestion, hash(normalizeAnswer(answerRaw))]
+    )
+  } catch (err) {
+    if (err && err.code === 'ER_DUP_ENTRY') throw new ApiError(409, '该账号已被使用，请换一个')
+    throw err
+  }
   const row = await queryOne('SELECT * FROM app_user WHERE id = ? LIMIT 1', [result.insertId])
   return { token: signUserToken(row), user: toPublicUser(row) }
 }

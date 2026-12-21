@@ -1,7 +1,7 @@
 <script setup>
 /* ===================================================================
    Login.vue —— 登录页
-   1) 账号密码交给 Pinia 的 user store，通过后端 POST /api/auth/login 校验（默认账号 admin / 123456；也可在注册页创建新账号、在个人中心改密）
+   1) 账号密码交给 Pinia 的 user store，通过后端 POST /api/auth/login 校验（默认账号 admin / 123456；也可在注册页分别填写账号和昵称创建新账号）
    2) 校验通过后存 token，再播放一段「进度条加载」动画
    3) 动画播完淡出遮罩，跳转到主站首页
    表单、输入框、按钮、提示条、进度条都换成了 Element Plus 组件
@@ -16,10 +16,15 @@ const route = useRoute()
 const user = useUserStore()
 const settings = useSettingsStore()
 
-// 从注册 / 忘记密码页跳回来时，把用户名预先填上，省得再输一遍
+// 从注册 / 忘记密码页跳回来时，把账号预先填上，省得再输一遍
 const username = ref(String(route.query.username || ''))
 const password = ref('')
 const errorMsg = ref('')
+
+// 刚注册完跳回来：提示刚才填写的登录账号
+const registeredNotice = route.query.registered === '1' && route.query.username
+    ? `注册成功！请使用账号「${route.query.username}」登录`
+    : ''
 
 watch([username, password], () => {
     errorMsg.value = ''
@@ -91,8 +96,12 @@ async function onLogin() {
 
             <!-- label-position="top"：标签放在输入框上面，和原来的排版一致 -->
             <el-form class="login-form" label-position="top">
+                <el-alert v-if="registeredNotice" class="form-success" :title="registeredNotice" type="success"
+                    :closable="false" show-icon />
+
                 <el-form-item label="账号">
-                    <el-input id="username" v-model.trim="username" size="large" placeholder="请输入账号"
+                    <el-input id="username" v-model.trim="username" size="large"
+                        placeholder="请输入账号"
                         autocomplete="username" @keyup.enter="onLogin" />
                 </el-form-item>
 
@@ -200,7 +209,8 @@ async function onLogin() {
     box-shadow: 0 0 0 1px #D9B98C inset, 0 0 0 4px rgba(243, 228, 203, .8);
 }
 
-.form-error {
+.form-error,
+.form-success {
     margin-bottom: 14px;
 }
 

@@ -2,7 +2,7 @@
 /* ===================================================================
    ImageUploader.vue —— 菜品/食谱图片上传
    - 先在浏览器里压缩成 webp 展示图，再通过 multipart/form-data 上传到后端
-   - v-model 绑定后端返回的图片地址（完整 URL，如 http://localhost:3000/uploads/...）
+   - v-model 绑定后端返回的图片地址（/uploads/... 或经 VITE_API_BASE_URL 拼接后的地址）
    - 提交食谱/保存菜品时再还原成 /uploads/... 相对路径存入数据库
    =================================================================== */
 import { computed, ref } from 'vue'

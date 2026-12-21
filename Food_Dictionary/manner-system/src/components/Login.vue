@@ -85,7 +85,7 @@ async function onLogin() {
                 <el-button class="login-btn" type="primary" size="large" :loading="loading"
                     @click="onLogin">登 录</el-button>
 
-                <p class="login-hint mono">DEFAULT ACCOUNT: admin / 123456</p>
+                <!-- <p class="login-hint mono">DEFAULT ACCOUNT: admin / 123456</p> -->
             </el-form>
         </div>
 

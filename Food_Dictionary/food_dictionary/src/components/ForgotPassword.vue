@@ -1,7 +1,7 @@
 <script setup>
 /* ===================================================================
    ForgotPassword.vue —— 忘记密码 / 通过密保问题找回密码
-   第 1 步：输入用户名，取出注册时设置的密保问题
+   第 1 步：输入登录账号（注册时填写的账号），取出注册时设置的密保问题
    第 2 步：回答密保问题 + 设置新密码，验证通过后重置密码
    =================================================================== */
 import { ref, watch } from 'vue'
@@ -58,6 +58,15 @@ function onBack() {
 async function onReset() {
     if (processing.value) return
     errorMsg.value = ''
+    // 密码只限制最小长度 6 位（不限制最大长度）
+    if (newPassword.value.length < 6) {
+        errorMsg.value = '密码太短了，至少需要 6 位'
+        return
+    }
+    if (newPassword.value !== confirmPassword.value) {
+        errorMsg.value = '两次输入的新密码不一致'
+        return
+    }
     processing.value = true
     try {
         const result = await user.resetPasswordBySecurity({
@@ -88,20 +97,20 @@ async function onReset() {
 
             <h1 class="auth-title">找回密码</h1>
             <p class="auth-sub">
-                {{ step === 1 ? '输入用户名，通过注册时设置的密保问题重置密码' : '回答密保问题并设置新密码' }}
+                {{ step === 1 ? '输入登录账号（注册时填写的账号），通过密保问题重置密码' : '回答密保问题并设置新密码' }}
             </p>
 
             <div class="step-indicator">
-                <span class="step-item" :class="{ 'is-active': step === 1 }">1. 输入用户名</span>
+                <span class="step-item" :class="{ 'is-active': step === 1 }">1. 输入账号</span>
                 <span class="step-line"></span>
                 <span class="step-item" :class="{ 'is-active': step === 2 }">2. 验证密保并重置</span>
             </div>
 
-            <!-- ============ 第 1 步：输入用户名 ============ -->
+            <!-- ============ 第 1 步：输入登录账号 ============ -->
             <el-form v-if="step === 1" class="auth-form" label-position="top">
-                <el-form-item label="用户名">
-                    <el-input id="forgot-username" v-model.trim="username" size="large" maxlength="16"
-                        placeholder="请输入注册时的用户名" autocomplete="username" @keyup.enter="onNext" />
+                <el-form-item label="账号">
+                    <el-input id="forgot-username" v-model.trim="username" size="large" maxlength="32"
+                        placeholder="请输入注册时填写的登录账号" autocomplete="username" @keyup.enter="onNext" />
                 </el-form-item>
 
                 <el-alert v-if="errorMsg" class="form-error" :title="errorMsg" type="error" :closable="false" show-icon />
@@ -130,12 +139,12 @@ async function onReset() {
                 </el-form-item>
 
                 <el-form-item label="新密码">
-                    <el-input id="forgot-password" v-model.trim="newPassword" size="large" maxlength="20" type="password"
-                        show-password placeholder="6~20 位，不能和原密码相同" autocomplete="new-password" />
+                    <el-input id="forgot-password" v-model.trim="newPassword" size="large" type="password"
+                        show-password placeholder="至少 6 位，不能和原密码相同" autocomplete="new-password" />
                 </el-form-item>
 
                 <el-form-item label="确认新密码">
-                    <el-input id="forgot-confirm" v-model.trim="confirmPassword" size="large" maxlength="20" type="password"
+                    <el-input id="forgot-confirm" v-model.trim="confirmPassword" size="large" type="password"
                         show-password placeholder="请再次输入新密码" autocomplete="new-password"
                         @keyup.enter="onReset" />
                 </el-form-item>
