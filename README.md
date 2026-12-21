@@ -287,31 +287,6 @@ npm run build   # manner-system → dist/
 
 > 详细参数、权限与字段说明见 [`backend/README.md`](Food_Dictionary/Food_Dictionary/backend/README.md)。
 
-## 📸 界面预览
-
-### 前台
-
-| 全部餐食（多维度筛选） | 智能推荐（三菜一汤 / 外卖） |
-| --- | --- |
-| ![全部餐食](docs/screenshots/front-all-dishes.png) | ![智能推荐](docs/screenshots/front-recommend.png) |
-
-| 上传食谱（自定义属性 + 动态表单） | 个人中心（资料 / 互动 / 我的食谱） |
-| --- | --- |
-| ![上传食谱](docs/screenshots/front-upload.png) | ![个人中心](docs/screenshots/front-profile.png) |
-
-### 后台管理端
-
-| 数据概览 | 菜品管理 |
-| --- | --- |
-| ![数据概览](docs/screenshots/admin-dashboard.png) | ![菜品管理](docs/screenshots/admin-dishes.png) |
-
-| 食谱审核 | 字典管理 |
-| --- | --- |
-| ![食谱审核](docs/screenshots/admin-recipe-audit.png) | ![字典管理](docs/screenshots/admin-dictionary.png) |
-
-| 系统设置 |
-| --- |
-| ![系统设置](docs/screenshots/admin-settings.png) |
 
 ## 📚 项目文档
 
