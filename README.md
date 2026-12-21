@@ -315,12 +315,12 @@ npm run build   # manner-system → dist/
 
 ## 📚 项目文档
 
-- 前台说明：[`food_dictionary/README.md`](Food_Dictionary/Food_Dictionary/food_dictionary/README.md)
-- 后台说明：[`manner-system/README.md`](Food_Dictionary/Food_Dictionary/manner-system/README.md)
-- 后端接口与部署：[`backend/README.md`](Food_Dictionary/Food_Dictionary/backend/README.md)
-- 数据库设计：[`backend/docs/database-design.md`](Food_Dictionary/Food_Dictionary/backend/docs/database-design.md)
-- 菜品属性与字典设计：[`food_dictionary/docs/dish-attributes.md`](Food_Dictionary/Food_Dictionary/food_dictionary/docs/dish-attributes.md)
-- 数据库初始化脚本：[`backend/sql/init.sql`](Food_Dictionary/Food_Dictionary/backend/sql/init.sql)
+- 前台说明：[`food_dictionary/README.md`](Food_Dictionary/food_dictionary/README.md)
+- 后台说明：[`manner-system/README.md`](Food_Dictionary/manner-system/README.md)
+- 后端接口与部署：[`backend/README.md`](Food_Dictionary/backend/README.md)
+- 数据库设计：[`backend/docs/database-design.md`](Food_Dictionary/backend/docs/database-design.md)
+- 菜品属性与字典设计：[`food_dictionary/docs/dish-attributes.md`](Food_Dictionary/food_dictionary/docs/dish-attributes.md)
+- 数据库初始化脚本：[`backend/sql/init.sql`](Food_Dictionary/backend/sql/init.sql)
 
 ## 💡 设计亮点与实现说明
 
