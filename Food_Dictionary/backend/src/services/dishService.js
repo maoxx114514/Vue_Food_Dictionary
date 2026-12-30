@@ -214,9 +214,25 @@ function buildDishWhere(filters, { publicOnly } = {}) {
         OR EXISTS (
           SELECT 1 FROM dish_material dm
           WHERE dm.dish_id = d.id AND dm.name LIKE ?
+        )
+        OR EXISTS (
+          SELECT 1 FROM dictionary_item df
+          WHERE df.id = d.flavor_id AND df.name LIKE ?
+        )
+        OR EXISTS (
+          SELECT 1 FROM dictionary_item dt2
+          WHERE dt2.id = d.type_id AND dt2.name LIKE ?
+        )
+        OR EXISTS (
+          SELECT 1 FROM dish_category dc2 JOIN dictionary_item dcat ON dcat.id = dc2.dict_item_id
+          WHERE dc2.dish_id = d.id AND dcat.name LIKE ?
+        )
+        OR EXISTS (
+          SELECT 1 FROM dish_scene ds2 JOIN dictionary_item dsc ON dsc.id = ds2.dict_item_id
+          WHERE ds2.dish_id = d.id AND dsc.name LIKE ?
         ))`
     )
-    params.push(like, like, like, like)
+    params.push(like, like, like, like, like, like, like, like)
   }
   return { whereSql: where.length ? `WHERE ${where.join(' AND ')}` : '', params }
 }

@@ -7,8 +7,8 @@
    - 前台用户由前台「注册」页面创建，后台只查看、启用/禁用
    =================================================================== */
 import { ref, reactive, computed, watch, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import { getAppUserDetail, getAppUsers, setAppUserStatus } from '../../api/index.js'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { deleteAppUser, getAppUserDetail, getAppUsers, setAppUserStatus } from '../../api/index.js'
 import { canWrite } from '../../utils/adminAuth.js'
 
 const writable = computed(() => canWrite())
@@ -81,6 +81,35 @@ async function onStatusChange(row) {
     } catch (err) {
         row.status = !next
         ElMessage.error(err?.message || '修改状态失败')
+    }
+}
+
+async function removeUser(row) {
+    if (!writable.value) {
+        ElMessage.warning('当前账号没有删除用户的权限')
+        return
+    }
+    try {
+        await ElMessageBox.confirm(
+            `确定要删除用户「${row.username}」吗？删除后该用户的 ${recipeCount(row)} 条投稿记录、点赞/收藏/浏览记录会一并删除；审核通过的菜品会保留。`,
+            '删除前台用户',
+            {
+                type: 'warning',
+                confirmButtonText: '删除',
+                cancelButtonText: '取消'
+            }
+        )
+    } catch {
+        return
+    }
+    try {
+        const res = await deleteAppUser(row.id)
+        ElMessage.success(res?.keptDishes
+            ? `已删除用户「${row.username}」，保留 ${res.keptDishes} 道菜品`
+            : `已删除用户「${row.username}」`)
+        load()
+    } catch (err) {
+        ElMessage.error(err?.message || '删除用户失败')
     }
 }
 
@@ -192,9 +221,10 @@ onMounted(() => {
                     </template>
                 </el-table-column>
 
-                <el-table-column label="操作" width="84" align="center">
+                <el-table-column label="操作" width="120" align="center">
                     <template #default="{ row }">
                         <el-button link type="primary" size="small" @click="openDetail(row)">查看</el-button>
+                        <el-button v-if="writable" link type="danger" size="small" @click="removeUser(row)">删除</el-button>
                     </template>
                 </el-table-column>
             </el-table>
@@ -209,7 +239,7 @@ onMounted(() => {
             </div>
 
             <div class="table-hint">
-                前台用户由前台「注册」创建；这里只做查看与启用/禁用（禁用后该用户无法登录前台）。后台管理员账号请到「管理员管理」。
+                前台用户由前台「注册」创建；这里可查看、启用/禁用和删除。删除用户会一并删除其投稿记录、点赞/收藏/浏览记录，已审核通过的菜品会保留。后台管理员账号请到「管理员管理」。
             </div>
         </div>
 
@@ -260,7 +290,7 @@ onMounted(() => {
                     <el-empty v-else description="该用户还没有上传过食谱" :image-size="56" />
 
                     <p class="form-hint">
-                        前台用户的密码、密保、头像和昵称都由用户在前台个人中心维护；忘记密码通过前台「密保问题」重置。后台暂不提供改密码或删除用户的操作。
+                        前台用户的密码、密保、头像和昵称都由用户在前台个人中心维护；忘记密码通过前台「密保问题」重置。后台不提供改密码操作，删除用户会一并删除其投稿与互动记录，已审核通过的菜品保留。
                     </p>
                 </template>
             </div>

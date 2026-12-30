@@ -7,6 +7,7 @@ import {
   adminDeleteDictionaryItem,
   adminUpdateDictionaryItem,
   listAdminDictionaries,
+  listDictionaryAssociatedDishes,
   reviewDictionaryItem
 } from '../services/dictionaryService.js'
 
@@ -31,6 +32,16 @@ router.post(
   asyncHandler(async (req, res) => {
     const item = await adminCreateDictionaryItem(req.body || {})
     return ok(res, item, '已新增字典选项')
+  })
+)
+
+router.get(
+  '/:id/dishes',
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const id = integer(req.params.id, '字典项编号', { min: 1 })
+    const data = await listDictionaryAssociatedDishes(id)
+    return ok(res, data)
   })
 )
 

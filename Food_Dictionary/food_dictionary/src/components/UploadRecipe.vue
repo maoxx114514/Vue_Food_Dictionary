@@ -174,27 +174,13 @@ function pickSingle(key, value) {
     form[key] = value
 }
 
-/* 待审核的选项不能选用（审核通过后刷新字典才能用） */
-function canPick(dim, value, alreadySelected) {
-    if (dictStore.isPending(dim, value) && !alreadySelected) {
-        ElMessage.warning(`「${value}」还在审核中，管理员通过后才能选用`)
-        return false
-    }
-    return true
-}
-
+/* 待审核的自定义选项可以先随食谱一起提交，等管理员在后台「字典管理」通过后才能通过食谱审核 */
 function toggleChip(dim, list, item) {
-    if (list.includes(item)) {
-        toggle(list, item)
-        return
-    }
-    if (!canPick(dim, item, false)) return
     toggle(list, item)
 }
 
 function pickChip(dim, key, value) {
     if (form[key] === value) return
-    if (!canPick(dim, value, false)) return
     pickSingle(key, value)
 }
 
@@ -383,7 +369,7 @@ function cancel() {
 
         <div class="upload-notice">
             提交后食谱会进入 manner-system 管理后台审核，审核通过后才会写入菜品库并在「全部餐食」中展示；提交后可在「个人中心 → 我的食谱」查看审核进度与驳回原因。
-            分类 / 口味 / 菜品类型 / 主要食材 / 适用场景 都可以点「＋ 自定义」补充，新增的选项会提交给后台「待审核」，管理员审核通过后才能选用，并在筛选和智能推荐里出现。
+            分类 / 口味 / 菜品类型 / 主要食材 / 适用场景 都可以点「＋ 自定义」补充，新增的选项标记「待审」并随食谱一起提交；管理员需先在后台「字典管理」审核通过这些选项，食谱才能通过审核，通过后它们会出现在筛选和智能推荐里。
         </div>
 
         <!-- ================= 基本信息 ================= -->

@@ -3,10 +3,13 @@
    MyDictionary.vue —— 字典管理（MYSQL：dictionary_item）
    - 前台用户「＋ 自定义」新增的选项先进入「待审核」
    - 后台：通过 / 驳回（必填原因）/ 编辑 / 停用 / 启用 / 删除 / 新增
+   - 删除：任意状态均可删除；删除前弹出关联菜品，存在关联菜品时需先到菜品管理删除菜品
    - 通过后才会在前台筛选与智能推荐里生效
    =================================================================== */
 import { ref, reactive, computed, nextTick, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import EmojiIcon from '../EmojiIcon.vue'
 import {
     DICTIONARY_DIMENSIONS,
     SLOT_OPTIONS,
@@ -19,11 +22,14 @@ import {
     disableAdminDictionary,
     enableAdminDictionary,
     getAdminDictionaries,
+    getAdminDictionaryDishes,
     getDashboard,
     rejectAdminDictionary,
     updateAdminDictionary
 } from '../../api/index.js'
 import { normalizeDictionaryItem } from '../../utils/normalize.js'
+
+const router = useRouter()
 
 /* -------------------- 维度切换 / 统计 -------------------- */
 const activeDim = ref('categories')
@@ -31,6 +37,13 @@ const keyword = ref('')
 const filterStatus = ref('')
 const loading = ref(false)
 const saving = ref(false)
+
+/* -------------------- 删除弹窗：关联菜品检查 -------------------- */
+const deleteDialogVisible = ref(false)
+const deleteTarget = ref(null)
+const deleteRelatedDishes = ref([])
+const deleteLoading = ref(false)
+const deleteSubmitting = ref(false)
 
 const allItems = ref([])
 const stats = ref({ pending: 0, approved: 0, rejected: 0, disabled: 0 })
@@ -302,23 +315,49 @@ async function enable(row) {
     }
 }
 
-function onDelete(row) {
-    if (row.status !== 'rejected') return
-    ElMessageBox.confirm(`确定删除被驳回的选项「${row.name}」吗？删除后不可恢复。`, '删除确认', {
-        type: 'warning',
-        confirmButtonText: '删除',
-        cancelButtonText: '取消'
-    })
-        .then(async () => {
-            try {
-                await deleteAdminDictionary(row.id)
-                ElMessage.success('已删除')
-                await loadData()
-            } catch (err) {
-                ElMessage.error(err?.message || '操作失败')
-            }
-        })
-        .catch(() => { })
+/* 点击删除：先打开弹窗并查询该字典项当前关联的菜品。
+   关联菜品未清空时不允许删除字典项，必须先去「菜品管理」删除这些菜品。 */
+function openDeleteDialog(row) {
+    deleteTarget.value = row
+    deleteRelatedDishes.value = []
+    deleteDialogVisible.value = true
+    loadDeleteRelated()
+}
+
+async function loadDeleteRelated() {
+    if (!deleteTarget.value) return
+    deleteLoading.value = true
+    try {
+        const data = await getAdminDictionaryDishes(deleteTarget.value.id)
+        deleteRelatedDishes.value = data.dishes || []
+    } catch (err) {
+        ElMessage.error(err?.message || '查询关联菜品失败')
+        deleteRelatedDishes.value = []
+    } finally {
+        deleteLoading.value = false
+    }
+}
+
+async function confirmDelete() {
+    if (!deleteTarget.value || deleteRelatedDishes.value.length > 0) return
+    deleteSubmitting.value = true
+    try {
+        await deleteAdminDictionary(deleteTarget.value.id)
+        ElMessage.success('已删除')
+        deleteDialogVisible.value = false
+        await loadData()
+    } catch (err) {
+        ElMessage.error(err?.message || '操作失败')
+        // 可能是弹窗打开后又有菜品引用了该选项，刷新一下关联列表
+        await loadDeleteRelated()
+    } finally {
+        deleteSubmitting.value = false
+    }
+}
+
+function goManageDishes() {
+    deleteDialogVisible.value = false
+    router.push('/home/dishes')
 }
 
 onMounted(loadData)
@@ -456,23 +495,26 @@ onMounted(loadData)
                     </template>
                 </el-table-column>
 
-                <el-table-column label="操作" width="164" align="center">
+                <el-table-column label="操作" width="200" align="center">
                     <template #default="{ row }">
                         <template v-if="row.status === 'pending'">
                             <el-button link type="success" size="small" @click="approve(row)">通过</el-button>
                             <el-button link type="danger" size="small" @click="reject(row)">驳回</el-button>
                             <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
+                            <el-button link type="danger" size="small" @click="openDeleteDialog(row)">删除</el-button>
                         </template>
                         <template v-else-if="row.status === 'approved'">
                             <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
                             <el-button link type="warning" size="small" @click="disable(row)">停用</el-button>
+                            <el-button link type="danger" size="small" @click="openDeleteDialog(row)">删除</el-button>
                         </template>
                         <template v-else-if="row.status === 'disabled'">
                             <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
                             <el-button link type="success" size="small" @click="enable(row)">启用</el-button>
+                            <el-button link type="danger" size="small" @click="openDeleteDialog(row)">删除</el-button>
                         </template>
                         <template v-else>
-                            <el-button link type="danger" size="small" @click="onDelete(row)">删除</el-button>
+                            <el-button link type="danger" size="small" @click="openDeleteDialog(row)">删除</el-button>
                         </template>
                     </template>
                 </el-table-column>
@@ -529,6 +571,66 @@ onMounted(loadData)
             <template #footer>
                 <el-button @click="dialogVisible = false">取消</el-button>
                 <el-button type="primary" :loading="saving" @click="submit">保存</el-button>
+            </template>
+        </el-dialog>
+
+        <!-- ================= 删除字典项（关联菜品检查） ================= -->
+        <el-dialog v-model="deleteDialogVisible" title="删除选项" width="620px" :close-on-click-modal="false">
+            <template v-if="deleteTarget">
+                <div class="delete-target">
+                    <span class="delete-target-name">「{{ deleteTarget.name }}」</span>
+                    <el-tag :type="statusTagType(deleteTarget.status)" size="small" effect="plain">
+                        {{ statusLabel(deleteTarget.status) }}
+                    </el-tag>
+                </div>
+
+                <div v-loading="deleteLoading" class="delete-related">
+                    <template v-if="deleteRelatedDishes.length">
+                        <div class="delete-warn">
+                            该选项目前被以下 <b>{{ deleteRelatedDishes.length }}</b> 道菜品关联，请先在「菜品管理」中删除这些菜品，才能删除该选项。
+                        </div>
+                        <el-table :data="deleteRelatedDishes" size="small" max-height="320">
+                            <el-table-column label="编号" width="72" align="center">
+                                <template #default="{ row }">
+                                    <span class="mono">{{ row.id }}</span>
+                                </template>
+                            </el-table-column>
+                            <el-table-column label="菜品" min-width="180">
+                                <template #default="{ row }">
+                                    <span class="related-dish">
+                                        <img v-if="row.image" :src="row.image" class="related-dish-img" alt="" />
+                                        <EmojiIcon v-else :name="row.emoji || '🍳'" :size="22" />
+                                        {{ row.name }}
+                                    </span>
+                                </template>
+                            </el-table-column>
+                            <el-table-column label="状态" width="90" align="center">
+                                <template #default="{ row }">
+                                    <el-tag size="small" effect="plain" :type="row.isOnShelf ? 'success' : 'info'">
+                                        {{ row.isOnShelf ? '已上架' : '已下架' }}
+                                    </el-tag>
+                                </template>
+                            </el-table-column>
+                        </el-table>
+                    </template>
+                    <template v-else-if="!deleteLoading">
+                        <div class="delete-empty">
+                            该选项当前没有关联菜品。确定删除「{{ deleteTarget.name }}」吗？删除后不可恢复。
+                        </div>
+                    </template>
+                </div>
+            </template>
+
+            <template #footer>
+                <el-button @click="deleteDialogVisible = false">取消</el-button>
+                <template v-if="deleteRelatedDishes.length">
+                    <el-button :loading="deleteLoading" @click="loadDeleteRelated">刷新关联菜品</el-button>
+                    <el-button type="warning" @click="goManageDishes">去菜品管理</el-button>
+                </template>
+                <el-button v-else type="danger" :loading="deleteSubmitting" :disabled="deleteLoading"
+                    @click="confirmDelete">
+                    确认删除
+                </el-button>
             </template>
         </el-dialog>
     </div>
@@ -658,6 +760,57 @@ onMounted(loadData)
     flex-basis: 100%;
     margin: 4px 0 0;
     line-height: 1.6;
+}
+
+.delete-target {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    font-size: 15px;
+    color: var(--el-text-color-primary);
+}
+
+.delete-target-name {
+    font-weight: 600;
+}
+
+.delete-related {
+    min-height: 96px;
+}
+
+.delete-warn {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border-left: 3px solid var(--el-color-warning);
+    border-radius: 0 4px 4px 0;
+    background: rgba(230, 162, 60, .08);
+    font-size: 13.5px;
+    line-height: 1.7;
+    color: #E6BE84;
+}
+
+.delete-empty {
+    padding: 16px 12px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, .03);
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--el-text-color-regular);
+}
+
+.related-dish {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--el-text-color-primary);
+}
+
+.related-dish-img {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    object-fit: cover;
 }
 
 @media (max-width: 900px) {

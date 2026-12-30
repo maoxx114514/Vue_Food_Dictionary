@@ -45,7 +45,7 @@ export function errorHandler(err, req, res, next) {
     return fail(res, 400, '提交的内容过长，请精简后再试')
   }
   if (err && err.code === 'ECONNREFUSED') {
-    return fail(res, 503, '数据库未启动或连接失败，请检查 MySQL（端口 3308）')
+    return fail(res, 503, '数据库未启动或连接失败，请检查 MySQL（端口 3306）')
   }
 
   console.error('[server error]', err)

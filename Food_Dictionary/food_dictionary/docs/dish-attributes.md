@@ -1,6 +1,6 @@
 # 菜品属性清单（供数据库表设计参考）
 
-> 位置：`public/api/dishes.json`（16 道菜，格式 `{ code, message, data: [菜品...] }`）。
+> 数据结构：现在菜品不再来自静态的 `public/api/dishes.json`，而是后端接口 `/api/dishes`（MySQL `dish` + 子表）；下面的字段是接口返回的菜品对象字段。
 > 这份文档是“智能推荐”做完后整理的，后续设计数据库表时按这里的字段来建表即可。
 
 ## 一、一道菜目前拥有的全部属性
@@ -59,7 +59,7 @@
 
 > 前台目前存在 localStorage `fd_dictionary_v1`（按 `categories / flavors / dishTypes / ingredients / scenes` 分组），首次自动合并种子；后台 `manner-system` 的「字典管理」页面（`MyDictionary.vue`）目前用 `mock/data.js` 的 `dictionary` 独立演示审核流程，尚未与前台真正互联。
 
-## 二、16 道菜的关键属性速查
+## 二、初始 16 道菜的关键属性速查
 
 | 菜名 | 类型 type | 口味 flavor | 辣度 spicy | 价格 price | 耗时 minutes | 热量 kcal |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -100,12 +100,12 @@
 
 ## 四、数据库表（已实现）
 
-完整表结构、字段说明、索引与关系见 `../../backend/docs/database-design.md` 与 `../../backend/sql/init.sql`，这里只列与菜品属性相关的核心表：
+完整表结构、字段说明、索引与关系见 `../../backend/docs/database-design.md` 与 `../../backend/sql/food_dictionary.sql`，这里只列与菜品属性相关的核心表：
 
-- `dish`（菜品表）：上面第一张表的标量字段（name/emoji/image/badge/kcal/time/minutes/flavor/type/spicy/price/materials/steps/tips 等）+ 菜品图片存相对路径 `/uploads/...`；分类/口味/类型/食材/场景用字典表引用，富文本字段拆到下列子表。
-- 字典表 `dictionary_item`（维度 dim: categories / flavors / dishTypes / ingredients / scenes、name、status: approved / pending / disabled / rejected、sort、description、slot（类型专属推荐角色）、is_seafood（食材专属）、created_by、created_at、reviewed_by、reviewed_at、reject_reason，唯一索引 `(dim, name)`）——五个可扩展维度统一放这一张表，后台「字典管理」页面直接对应增删改查与审核；前台只展示 approved 选项，用户新增为 pending。
+- `dish`（菜品表）：上面第一张表的标量字段（name/emoji/image/badge/kcal/time/minutes/flavor/type/spicy/price 等）+ 菜品图片存相对路径 `/uploads/...`；分类/口味/类型/食材/场景用字典表引用，教材/步骤/贴士拆到下列子表。
+- 字典表 `dictionary_item`（维度 dim: categories / flavors / dish_types / ingredients / scenes、name、status: approved / pending / disabled / rejected、sort、description、slot（类型专属推荐角色）、is_seafood（食材专属）、created_via、created_by_user_id、created_at、reviewed_by_admin_id、reviewed_at、reject_reason，唯一索引 `(dim, name)`）——五个可扩展维度统一放这一张表，后台「字典管理」页面直接对应增删改查与审核；前台只展示 approved 选项，用户新增为 pending。
 - 字典引用关联表：`dish_category`（菜-首页分类）、`dish_tag`（菜-卖点标签）、`dish_ingredient`（菜-主要食材）、`dish_scene`（菜-适用场景）；推荐时按字典的 `slot` / `is_seafood` 判断。
-- 有序内容子表：`dish_material`（所需食材，带 sort_no）、`dish_step`（烹饪步骤，带 sort_no）、`dish_tip`（小贴士，带 sort_no）。
+- 有序内容子表：`dish_material`（所需食材，带 sort_no）、`dish_step`（烹饪步骤，带 step_no）、`dish_tip`（小贴士，带 sort_no）。
 - `recipe_submission`（食谱投稿/审核）：保存用户上传的食谱字段（name/emoji/image/flavor/type/difficulty/spicy/price/kcal/minutes/badge/materials/steps/tips 等，以及分类/食材/场景/标签的 JSON 或子表关联）、提交人、状态 pending/approved/rejected/reject_reason/reviewed_by/reviewed_at、approved_dish_id；管理员在后台通过后写入 `dish` 及关联子表。
 
 ## 五、个人中心与互动表（已实现）
@@ -115,4 +115,4 @@
 - `user_favorite`（收藏）：同 `user_like` 结构，`(user_id, dish_id)` 唯一。
 - `user_browse_history`（浏览记录）：`user_id`、`dish_id`、`viewed_at`；**每个用户最多保留最近 10 条**，同一道菜重复浏览时更新 `viewed_at` 并置顶；查询按 `viewed_at DESC LIMIT 10`。
 
-> 前台现在通过 Axios 调用后端接口读写以上数据（登录 token 仍缓存在浏览器 localStorage，属于正常登录态实现）；不再使用 localStorage 存账号、资料、互动或字典数据。
+> 前台现在通过 Axios 调用后端接口读写以上数据（登录 token 仍缓存在浏览器 localStorage，属于正常登录态实现）；不再使用 localStorage 存账号、资料、互动或字典数据；字典也不再使用 localStorage `fd_dictionary_v1`，改为后端 `dictionary_item` 表 + 审核。

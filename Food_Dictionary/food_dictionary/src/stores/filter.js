@@ -6,10 +6,10 @@ import { useDishStore } from './dish.js'
    全部餐食页的筛选条件（Pinia）
    把条件抽到 store 里：切去别的页面再回来，已选条件还在。
    匹配规则：
-   - 口味 / 难度：单选（“全部”表示不限）
+   - 口味 / 菜品类型 / 难度：单选（“全部”表示不限）
+   - 分类 / 场景：多选，满足其中任意一个即可
    - 食材：多选，必须同时包含选中的每一种（条件越多，结果越少）
-   - 场景：多选，满足其中任意一个即可
-   - 五个条件之间是“与”关系
+   - 各条件之间是“与”关系
    =================================================================== */
 export const useFilterStore = defineStore('filter', () => {
     const dishStore = useDishStore()
@@ -18,9 +18,17 @@ export const useFilterStore = defineStore('filter', () => {
     const sortBy = ref('default')
 
     const flavor = ref('全部')
+    const type = ref('全部')
     const difficulty = ref('全部')
+    const cats = ref([])
     const ingredients = ref([])
     const scenes = ref([])
+
+    function toggleCat(item) {
+        const index = cats.value.indexOf(item)
+        if (index > -1) cats.value.splice(index, 1)
+        else cats.value.push(item)
+    }
 
     function toggleIngredient(item) {
         const index = ingredients.value.indexOf(item)
@@ -43,14 +51,20 @@ export const useFilterStore = defineStore('filter', () => {
 
         const result = dishStore.dishes.filter((d) => {
             const okFlavor = flavor.value === '全部' || d.flavor === flavor.value
-            const okIngredients = ingredients.value.every((item) => d.ingredients.includes(item))
-            const okScenes = scenes.value.length === 0 || scenes.value.some((item) => d.scenes.includes(item))
+            const okType = type.value === '全部' || d.type === type.value
+            const okCats = cats.value.length === 0 || cats.value.some((item) => (d.cats || []).includes(item))
+            const okIngredients = ingredients.value.every((item) => (d.ingredients || []).includes(item))
+            const okScenes = scenes.value.length === 0 || scenes.value.some((item) => (d.scenes || []).includes(item))
             const okDifficulty = difficulty.value === '全部' || d.difficulty === difficulty.value
             const okKeyword = !kw
                 || d.name.toLowerCase().includes(kw)
-                || d.tags.some((t) => t.toLowerCase().includes(kw))
-                || d.ingredients.some((i) => i.includes(kw))
-            return okFlavor && okIngredients && okScenes && okDifficulty && okKeyword
+                || (d.tags || []).some((t) => t.toLowerCase().includes(kw))
+                || (d.ingredients || []).some((i) => i.toLowerCase().includes(kw))
+                || String(d.flavor || '').toLowerCase().includes(kw)
+                || String(d.type || '').toLowerCase().includes(kw)
+                || (d.cats || []).some((c) => c.toLowerCase().includes(kw))
+                || (d.scenes || []).some((s) => s.toLowerCase().includes(kw))
+            return okFlavor && okType && okCats && okIngredients && okScenes && okDifficulty && okKeyword
         })
 
         if (sortBy.value === 'kcal-asc') {
@@ -64,7 +78,9 @@ export const useFilterStore = defineStore('filter', () => {
 
     const hasFilter = computed(() =>
         flavor.value !== '全部'
+        || type.value !== '全部'
         || difficulty.value !== '全部'
+        || cats.value.length > 0
         || ingredients.value.length > 0
         || scenes.value.length > 0
         || keyword.value.trim() !== ''
@@ -72,7 +88,9 @@ export const useFilterStore = defineStore('filter', () => {
 
     function resetAll() {
         flavor.value = '全部'
+        type.value = '全部'
         difficulty.value = '全部'
+        cats.value = []
         ingredients.value = []
         scenes.value = []
         keyword.value = ''
@@ -83,11 +101,14 @@ export const useFilterStore = defineStore('filter', () => {
         keyword,
         sortBy,
         flavor,
+        type,
         difficulty,
+        cats,
         ingredients,
         scenes,
         filteredDishes,
         hasFilter,
+        toggleCat,
         toggleIngredient,
         toggleScene,
         resetAll

@@ -304,6 +304,11 @@ function recipeCardDish(recipe) {
     return recipe
 }
 
+/* 已通过审核、但对应菜品已被后台删除的食谱：标记为不可用 */
+function isRecipeUnavailable(recipe) {
+    return recipe.status === 'approved' && !recipe.approvedDishId
+}
+
 function statusTagType(status) {
     if (status === 'approved') return 'success'
     if (status === 'rejected') return 'danger'
@@ -462,11 +467,15 @@ onMounted(() => {
         <!-- ================= 列表内容 ================= -->
         <template v-if="tab === 'recipes'">
             <div v-if="myRecipes.length" class="dish-grid">
-                <div v-for="r in myRecipes" :key="r.id" class="recipe-item">
+                <div v-for="r in myRecipes" :key="r.id" class="recipe-item"
+                    :class="{ 'is-unavailable': isRecipeUnavailable(r) }">
                     <div class="recipe-top">
                         <div class="recipe-meta">
                             <el-tag :type="statusTagType(r.status)" size="small" effect="light" round>
                                 {{ recipeStatusLabel(r.status) }}
+                            </el-tag>
+                            <el-tag v-if="isRecipeUnavailable(r)" type="info" size="small" effect="light" round>
+                                菜品已删除 · 不可用
                             </el-tag>
                             <span class="recipe-time">{{ formatTime(r.createdAt) }} 提交</span>
                         </div>
@@ -483,7 +492,8 @@ onMounted(() => {
                     <div v-if="r.status === 'rejected' && r.rejectReason" class="recipe-reason">
                         驳回原因：{{ r.rejectReason }}
                     </div>
-                    <DishCard :dish="recipeCardDish(r)" clickable :show-actions="r.status === 'approved'"
+                    <DishCard :dish="recipeCardDish(r)" :clickable="!isRecipeUnavailable(r)"
+                        :show-actions="r.status === 'approved' && !isRecipeUnavailable(r)"
                         @click="openTutorial(r)" />
                 </div>
             </div>
@@ -880,6 +890,16 @@ onMounted(() => {
     flex-direction: column;
     gap: 8px;
     min-width: 0;
+}
+
+/* 菜品已被删除的食谱：弱化展示，禁用互动 */
+.recipe-item.is-unavailable :deep(.dish) {
+    filter: grayscale(.35);
+}
+
+.recipe-item.is-unavailable :deep(.dish-thumb),
+.recipe-item.is-unavailable :deep(.dish-body) {
+    opacity: .62;
 }
 
 .recipe-top {

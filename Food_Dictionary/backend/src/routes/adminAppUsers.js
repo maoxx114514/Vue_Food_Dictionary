@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { query, queryOne } from '../config/db.js'
+import { query, queryOne, withTransaction } from '../config/db.js'
 import { ApiError, asyncHandler, escapeLike, ok, paginationFromQuery, toBool } from '../utils/http.js'
 import { requireAdmin, requireAdminWriter } from '../middleware/auth.js'
 import { integer } from '../utils/validate.js'
@@ -108,6 +108,40 @@ router.patch(
       [id]
     )
     return ok(res, mapAppUserAdmin(fresh), status ? '已启用该前台用户' : '已禁用该前台用户')
+  })
+)
+
+/* 删除前台用户：先删除该用户的投稿记录（审核通过的菜品保留），再删除用户本身 */
+router.delete(
+  '/:id',
+  requireAdminWriter,
+  asyncHandler(async (req, res) => {
+    const id = integer(req.params.id, '用户编号', { min: 1 })
+    const user = await queryOne('SELECT id, username FROM app_user WHERE id = ? LIMIT 1', [id])
+    if (!user) throw new ApiError(404, '前台用户不存在')
+
+    const result = await withTransaction(async (conn) => {
+      const [keptRows] = await conn.query(
+        `SELECT COUNT(*) AS count
+         FROM recipe_submission rs
+         JOIN dish d ON rs.approved_dish_id = d.id
+         WHERE rs.submitter_user_id = ?`,
+        [id]
+      )
+      const [subDel] = await conn.query('DELETE FROM recipe_submission WHERE submitter_user_id = ?', [id])
+      const [userDel] = await conn.query('DELETE FROM app_user WHERE id = ?', [id])
+      return {
+        deletedSubmissions: Number(subDel.affectedRows || 0),
+        deletedUser: Number(userDel.affectedRows || 0),
+        keptDishes: Number(keptRows?.[0]?.count || 0)
+      }
+    })
+
+    return ok(
+      res,
+      { id, username: user.username, ...result },
+      `已删除用户「${user.username}」，保留 ${result.keptDishes} 道菜品`
+    )
   })
 )
 

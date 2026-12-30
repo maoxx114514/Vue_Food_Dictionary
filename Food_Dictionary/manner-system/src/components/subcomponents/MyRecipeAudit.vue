@@ -1,18 +1,19 @@
 <script setup>
 /* ===================================================================
-   MyRecipeAudit.vue —— 食谱审核（静态演示）
+   MyRecipeAudit.vue —— 食谱审核
    前台用户「上传食谱」提交的内容会进入这里等待审核：
    - 待审核 → 通过 / 驳回（驳回需要填写原因）
-   - 通过后才会写入菜品库（未来 t_dish）；这里只改内存数组，刷新页面还原
-   - 数据来自后端 /api/admin/recipes 接口（recipe_submission 表），审核通过后写入菜品库
-   以后接数据库时：
-   - 列表换成 GET 接口，通过/驳回换成 POST 审核接口
-   - 审核通过接口里同时把食谱写入 t_dish
+   - 通过后写入菜品库并上架前台
+   - 待审核 / 已驳回 / 已通过但对应菜品已被删除的记录可以删除；
+     已通过且菜品仍在的提交需先在「菜品管理」删除对应菜品，再回来删除审核记录
+   - 数据来自后端 /api/admin/recipes 接口（recipe_submission 表）
    =================================================================== */
 import { ref, computed, watch, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
     approveAdminRecipe,
+    deleteAdminRecipe,
     getAdminRecipes,
     getAdminRecipe,
     rejectAdminRecipe
@@ -21,6 +22,7 @@ import { normalizeSubmission } from '../../utils/normalize.js'
 import { canWrite } from '../../utils/adminAuth.js'
 import EmojiIcon from '../EmojiIcon.vue'
 
+const router = useRouter()
 const rows = ref([])
 const total = ref(0)
 const stats = ref({ pending: 0, approved: 0, rejected: 0 })
@@ -47,6 +49,9 @@ const spicyLabel = (n) => ['不辣', '微辣', '中辣', '特辣'][n] || '不辣
 const pendingCount = computed(() => Number(stats.value.pending || 0))
 const approvedCount = computed(() => Number(stats.value.approved || 0))
 const rejectedCount = computed(() => Number(stats.value.rejected || 0))
+
+const DELETE_BLOCKED_HINT = '该食谱已审核通过并生成了菜品，请先在「菜品管理」删除对应菜品，再回来删除审核记录'
+const canDelete = (row) => !!row && (row.status !== 'approved' || !row.approvedDishId)
 
 const datePart = (value) => (value ? String(value).slice(0, 10) : '—')
 const timePart = (value) => (value ? String(value).slice(11, 16) : '')
@@ -132,7 +137,24 @@ async function approve(row) {
         ElMessage.success(`「${row.name}」已通过审核并写入菜品库`)
         await load()
     } catch (err) {
-        if (err !== 'cancel' && err !== 'close') ElMessage.error(err?.message || '通过审核失败')
+        if (err !== 'cancel' && err !== 'close') {
+            const message = err?.message || '通过审核失败'
+            /* 食谱引用了还没通过审核的自定义字典选项：给出提示并提供跳转 */
+            if (message.includes('字典')) {
+                try {
+                    await ElMessageBox.confirm(
+                        `${message}\n是否现在前往「字典管理」审核通过对应选项？`,
+                        '需要先通过字典审核',
+                        { type: 'warning', confirmButtonText: '去字典管理', cancelButtonText: '取消' }
+                    )
+                    router.push('/home/dictionary')
+                } catch {
+                    /* 用户取消跳转 */
+                }
+            } else {
+                ElMessage.error(message)
+            }
+        }
     } finally {
         actionLoadingId.value = null
     }
@@ -174,6 +196,41 @@ async function reject(row) {
     }
 }
 
+async function remove(row) {
+    if (!row) return
+    if (!writable.value) {
+        ElMessage.warning('当前账号没有审核权限')
+        return
+    }
+    if (!canDelete(row)) {
+        ElMessage.warning(DELETE_BLOCKED_HINT)
+        return
+    }
+    try {
+        await ElMessageBox.confirm(
+            `确定删除食谱「${row.name}」吗？删除后该审核记录和提交记录将永久移除，无法恢复；对应菜品不会受影响。`,
+            '删除食谱提交',
+            { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
+        )
+    } catch {
+        return
+    }
+    actionLoadingId.value = row.id
+    try {
+        await deleteAdminRecipe(row.id)
+        if (detailVisible.value) {
+            detailVisible.value = false
+            activeRow.value = null
+        }
+        ElMessage.success(`已删除食谱提交「${row.name}」`)
+        await load()
+    } catch (err) {
+        ElMessage.error(err?.message || '删除失败')
+    } finally {
+        actionLoadingId.value = null
+    }
+}
+
 onMounted(load)
 </script>
 
@@ -195,6 +252,8 @@ onMounted(load)
         <div class="audit-note">
             审核规则：前台提交的食谱先进入「待审核」，通过后会自动写入菜品库并上架前台，驳回必须填写原因，
             提交人可在前台「个人中心 → 我的食谱」中查看审核结果与驳回原因。
+            如果食谱引用了前台刚自定义的新选项，需要先到「字典管理」通过该选项，再回来通过食谱。
+            已通过且已生成菜品的食谱需先在「菜品管理」删除对应菜品，之后才能删除审核记录。
         </div>
 
         <div class="panel">
@@ -275,7 +334,7 @@ onMounted(load)
                     </template>
                 </el-table-column>
 
-                <el-table-column label="操作" width="176" align="center">
+                <el-table-column label="操作" width="220" align="center">
                     <template #default="{ row }">
                         <el-button link type="primary" @click="openDetail(row)">查看</el-button>
                         <template v-if="row.status === 'pending'">
@@ -283,6 +342,11 @@ onMounted(load)
                                 @click="approve(row)">通过</el-button>
                             <el-button link type="danger" :disabled="!writable" @click="reject(row)">驳回</el-button>
                         </template>
+                        <el-tooltip v-if="!canDelete(row)" :content="DELETE_BLOCKED_HINT" placement="top">
+                            <span><el-button link type="danger" disabled>删除</el-button></span>
+                        </el-tooltip>
+                        <el-button v-else link type="danger" :loading="actionLoadingId === row.id" :disabled="!writable"
+                            @click="remove(row)">删除</el-button>
                     </template>
                 </el-table-column>
             </el-table>
@@ -382,6 +446,9 @@ onMounted(load)
             <template #footer>
                 <div class="dialog-footer">
                     <el-button @click="detailVisible = false">关闭</el-button>
+                    <el-button v-if="activeRow && canDelete(activeRow)" type="danger" plain
+                        :loading="actionLoadingId === activeRow.id" :disabled="!writable"
+                        @click="remove(activeRow)">删除</el-button>
                     <template v-if="activeRow && activeRow.status === 'pending'">
                         <el-button type="danger" plain :disabled="!writable" @click="reject(activeRow)">驳回</el-button>
                         <el-button type="primary" :loading="actionLoadingId === activeRow.id" :disabled="!writable"

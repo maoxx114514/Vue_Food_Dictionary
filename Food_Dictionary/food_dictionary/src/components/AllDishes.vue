@@ -19,8 +19,10 @@ const dishStore = useDishStore()
 const filterStore = useFilterStore()
 const dictStore = useDictionaryStore()
 
-/* 口味 / 食材 / 场景 的候选项来自动态字典，只展示「已通过审核」的选项 */
+/* 分类 / 口味 / 菜品类型 / 主要食材 / 适用场景 的候选项来自动态字典，只展示「已通过审核」的选项 */
+const categoryOptions = computed(() => dictStore.namesFor('categories'))
 const flavorChoices = computed(() => ['全部', ...dictStore.namesFor('flavors')])
+const typeChoices = computed(() => ['全部', ...dictStore.namesFor('dishTypes')])
 const ingredientOptions = computed(() => dictStore.namesFor('ingredients'))
 const sceneOptions = computed(() => dictStore.namesFor('scenes'))
 
@@ -30,13 +32,15 @@ const {
     keyword,
     sortBy,
     flavor,
+    type,
     difficulty,
+    cats,
     ingredients,
     scenes,
     filteredDishes,
     hasFilter
 } = storeToRefs(filterStore)
-const { toggleIngredient, toggleScene, resetAll } = filterStore
+const { toggleCat, toggleIngredient, toggleScene, resetAll } = filterStore
 
 /* ---------------- 烹饪教学弹窗 ---------------- */
 const tutorialVisible = ref(false)
@@ -51,6 +55,8 @@ function openTutorial(dish) {
 onMounted(() => {
     /* 每次进入页面都拉取最新菜品，后台审核通过后立即能看到新菜 */
     dishStore.fetchDishes(true)
+    /* 同时刷新动态字典：后台刚审核通过的自定义选项马上出现在筛选里 */
+    dictStore.load(true)
 })
 </script>
 
@@ -60,12 +66,26 @@ onMounted(() => {
         <header class="page-head">
             <div>
                 <h2 class="page-title">全部餐食</h2>
-                <p class="page-desc">像挑视频一样挑菜：先按口味选一个大类，再用食材、场景和难度叠加限制；点击任意卡片查看烹饪教学。</p>
+                <p class="page-desc">像挑视频一样挑菜：先按分类、口味、菜品类型选一个大类，再用食材、场景和难度叠加限制；点击任意卡片查看烹饪教学。</p>
             </div>
         </header>
 
         <!-- ================= 筛选区 ================= -->
         <section class="filter-card">
+            <!-- 分类：多选，满足其一 -->
+            <div class="filter-row">
+                <div class="filter-label">
+                    分类
+                    <span class="rule">多选 · 满足其一</span>
+                </div>
+                <div class="filter-options">
+                    <el-check-tag v-for="c in categoryOptions" :key="c" :checked="cats.includes(c)"
+                        @change="toggleCat(c)">
+                        {{ c }}
+                    </el-check-tag>
+                </div>
+            </div>
+
             <!-- 口味：单选 -->
             <div class="filter-row">
                 <div class="filter-label">
@@ -75,6 +95,19 @@ onMounted(() => {
                 <div class="filter-options">
                     <el-check-tag v-for="f in flavorChoices" :key="f" :checked="flavor === f" @change="flavor = f">
                         {{ f }}
+                    </el-check-tag>
+                </div>
+            </div>
+
+            <!-- 菜品类型：单选 -->
+            <div class="filter-row">
+                <div class="filter-label">
+                    菜品类型
+                    <span class="rule">单选</span>
+                </div>
+                <div class="filter-options">
+                    <el-check-tag v-for="t in typeChoices" :key="t" :checked="type === t" @change="type = t">
+                        {{ t }}
                     </el-check-tag>
                 </div>
             </div>
@@ -151,6 +184,9 @@ onMounted(() => {
 
             <div v-if="hasFilter" class="result-active">
                 <el-tag v-if="flavor !== '全部'" closable effect="plain" @close="flavor = '全部'">口味：{{ flavor }}</el-tag>
+                <el-tag v-if="type !== '全部'" closable effect="plain" @close="type = '全部'">菜品类型：{{ type }}</el-tag>
+                <el-tag v-for="item in cats" :key="'c-' + item" closable effect="plain"
+                    @close="toggleCat(item)">分类：{{ item }}</el-tag>
                 <el-tag v-for="item in ingredients" :key="'i-' + item" closable effect="plain"
                     @close="toggleIngredient(item)">食材：{{ item }}</el-tag>
                 <el-tag v-for="item in scenes" :key="'s-' + item" closable effect="plain"

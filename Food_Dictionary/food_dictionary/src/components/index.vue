@@ -9,7 +9,6 @@
    =================================================================== */
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import heroBanner from '../assets/hero-banner.jpg'
 import DishCard from './DishCard.vue'
 import DishTutorial from './DishTutorial.vue'
 import EmojiIcon from './EmojiIcon.vue'
@@ -37,10 +36,19 @@ watch(
     { immediate: true }
 )
 
-/* 当前分类下的菜品：数据一变，视图自动更新，不需要再手动 renderDishes() */
-const filteredDishes = computed(() =>
-    dishes.value.filter(d => d.cats.includes(activeCategory.value))
-)
+/* 当前分类下的菜品：只展示最新的 4 道（按创建时间倒序，时间相同再按 id 倒序） */
+const filteredDishes = computed(() => {
+    const list = dishes.value.filter(d => d.cats.includes(activeCategory.value))
+    return list
+        .slice()
+        .sort((a, b) => {
+            const ta = Date.parse(a.createdAt) || 0
+            const tb = Date.parse(b.createdAt) || 0
+            if (tb !== ta) return tb - ta
+            return (Number(b.id) || 0) - (Number(a.id) || 0)
+        })
+        .slice(0, 4)
+})
 
 /* -------------------- 烹饪教学弹窗 --------------------
    点击菜品卡片 → 打开教学弹窗；DishTutorial 打开时会自动记一条浏览记录 */
@@ -53,8 +61,32 @@ function openTutorial(dish) {
 }
 
 /* -------------------- 轮播图 -------------------- */
-const slideCount = 2
+const slideCount = 3
 const current = ref(0)
+
+/* 轮播图里的菜品图：从现有菜品中随机抽取（优先有图片的菜品，最多取 3 道不重复的） */
+const heroDishes = ref([])
+
+function pickHeroDishes() {
+    const withImage = dishes.value.filter(d => d.image)
+    const pool = (withImage.length ? withImage : dishes.value).slice()
+    for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[pool[i], pool[j]] = [pool[j], pool[i]]
+    }
+    const picked = []
+    for (const dish of pool) {
+        if (picked.length >= slideCount) break
+        if (!picked.some(p => p.name === dish.name)) picked.push(dish)
+    }
+    // 菜品不足 3 道时允许重复补齐，保证每一屏都有图
+    while (picked.length < slideCount && pool.length) {
+        picked.push(pool[picked.length % pool.length])
+    }
+    heroDishes.value = picked
+}
+
+watch(dishes, pickHeroDishes, { immediate: true })
 
 let timer = null
 
@@ -110,18 +142,22 @@ onBeforeUnmount(stopAuto)
                         </div>
 
                         <div class="hero-media">
-                            <!-- 首屏这张想要换成自己的图，把下面这段 .ph--hero 换成
-                                 <img :src="你的图片" alt="今日推荐餐盘" /> 即可（建议 1:1 方图） -->
-                            <div class="ph ph--hero">
+                            <template v-if="heroDishes[0]">
+                                <img v-if="heroDishes[0].image" :src="heroDishes[0].image"
+                                    :alt="heroDishes[0].name || '今日推荐餐盘'" />
+                                <div v-else class="ph ph--hero">
+                                    <EmojiIcon class="ph-emoji" :name="heroDishes[0].emoji || '🍱'" :size="56" />
+                                </div>
+                            </template>
+                            <div v-else class="ph ph--hero">
                                 <EmojiIcon class="ph-emoji" name="🍱" :size="56" />
-                                <span class="ph-text">餐盘大图占位</span>
                             </div>
                         </div>
                     </div>
                 </article>
 
-                <!-- 第 2 屏：同一套布局，换成清爽的绿色主题 -->
-                <article class="slide slide--mint" :class="{ 'is-active': current === 1 }">
+                <!-- 第 2 屏：同一套布局，换成柔和的蜜桃粉主题 -->
+                <article class="slide slide--blush" :class="{ 'is-active': current === 1 }">
                     <div class="slide-inner">
                         <div class="hero-text">
                             <h1>一日三餐，清爽一点</h1>
@@ -135,18 +171,66 @@ onBeforeUnmount(stopAuto)
                         </div>
 
                         <div class="hero-media">
-                            <!-- 原图是 16:9、左侧自带标题文字，所以这里只取右边那块餐盘：
-                                 图片按高度铺满、右对齐，左边多出来的部分被裁掉 -->
-                            <img :src="heroBanner" alt="高蛋白轻食餐盘" />
+                            <template v-if="heroDishes[1]">
+                                <img v-if="heroDishes[1].image" :src="heroDishes[1].image"
+                                    :alt="heroDishes[1].name || '今日推荐餐盘'" />
+                                <div v-else class="ph ph--hero">
+                                    <EmojiIcon class="ph-emoji" :name="heroDishes[1].emoji || '🍱'" :size="56" />
+                                </div>
+                            </template>
+                            <div v-else class="ph ph--hero">
+                                <EmojiIcon class="ph-emoji" name="🍱" :size="56" />
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- 第 3 屏：分享食谱（指向上传食谱页面） -->
+                <article class="slide slide--upload" :class="{ 'is-active': current === 2 }">
+                    <div class="slide-inner">
+                        <div class="hero-text">
+                            <h1>分享你的拿手菜</h1>
+                            <p>上传食谱，让更多人吃到你的好味道</p>
+                            <div class="hero-actions">
+                                <el-button tag="router-link" to="/home/upload" round size="large"
+                                    type="primary">上传食谱</el-button>
+                                <el-button tag="router-link" to="/home/profile" round size="large"
+                                    class="hero-light">我的食谱</el-button>
+                            </div>
+                        </div>
+
+                        <div class="hero-media">
+                            <template v-if="heroDishes[2]">
+                                <img v-if="heroDishes[2].image" :src="heroDishes[2].image"
+                                    :alt="heroDishes[2].name || '分享你的拿手菜'" />
+                                <div v-else class="ph ph--hero">
+                                    <EmojiIcon class="ph-emoji" :name="heroDishes[2].emoji || '🍳'" :size="56" />
+                                </div>
+                            </template>
+                            <div v-else class="ph ph--hero">
+                                <EmojiIcon class="ph-emoji" name="🍳" :size="56" />
+                            </div>
                         </div>
                     </div>
                 </article>
 
             </div>
 
-            <!-- 左右切换按钮：el-button，位置和圆形外观由 .car-btn 那套 CSS 保持原样 -->
-            <el-button class="car-btn car-prev" circle size="large" aria-label="上一张" @click="prev">‹</el-button>
-            <el-button class="car-btn car-next" circle size="large" aria-label="下一张" @click="next">›</el-button>
+            <!-- 左右切换按钮：内联 SVG 箭头，避免不同系统字体里的箭头字形差异 -->
+            <el-button class="car-btn car-prev" circle size="large" aria-label="上一张" @click="prev">
+                <svg class="car-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none"
+                    stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
+                    aria-hidden="true">
+                    <polyline points="15 18 9 12 15 6" />
+                </svg>
+            </el-button>
+            <el-button class="car-btn car-next" circle size="large" aria-label="下一张" @click="next">
+                <svg class="car-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none"
+                    stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
+                    aria-hidden="true">
+                    <polyline points="9 18 15 12 9 6" />
+                </svg>
+            </el-button>
 
             <!-- 小圆点由 slides 数量生成，点一下就跳到对应那一屏 -->
             <div class="car-dots">
@@ -194,6 +278,7 @@ onBeforeUnmount(stopAuto)
     position: relative;
     height: clamp(310px, 22.5vw, 400px);
     overflow: hidden;
+    background: #FBF7F1;
 }
 
 .slide {
@@ -210,7 +295,9 @@ onBeforeUnmount(stopAuto)
 }
 
 .slide--peach {
-    background: linear-gradient(100deg, #FCEBD8 0%, #F9E3CB 45%, #F6DBBF 100%);
+    background:
+        radial-gradient(520px 300px at 82% 38%, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 70%),
+        linear-gradient(105deg, #FFF7EC 0%, #FCE9D4 48%, #F5D5B6 100%);
 }
 
 .slide-inner {
@@ -252,6 +339,14 @@ onBeforeUnmount(stopAuto)
     margin-left: 0;
 }
 
+/* 轮播图里的按钮用 router-link 渲染成 <a>，去掉文字下划线 */
+.hero-actions :deep(.el-button),
+.hero-actions :deep(.el-button:hover),
+.hero-actions :deep(.el-button:focus),
+.hero-actions :deep(a) {
+    text-decoration: none;
+}
+
 /* 「白色浅底」按钮：用 Element Plus 的按钮变量改成原来的无边框 + 柔和阴影 */
 .hero-light {
     --el-button-bg-color: #fff;
@@ -283,25 +378,37 @@ onBeforeUnmount(stopAuto)
     height: 310px;
     object-fit: cover;
     border-radius: 22px;
+    box-shadow: 0 16px 36px rgba(90, 66, 40, .14);
 }
 
-/* 第 2 屏：绿色主题（图片只取餐盘那一块） */
-.slide--mint {
-    background: linear-gradient(100deg, #EEF5E8 0%, #E3EFD9 50%, #D9EACE 100%);
+/* 第 2 屏：暖雾粉主题（菜品的绿色底图配暖粉更协调） */
+.slide--blush {
+    background:
+        radial-gradient(520px 300px at 82% 38%, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 70%),
+        linear-gradient(105deg, #FFF5F0 0%, #FAE4DA 50%, #F2D0C3 100%);
 }
 
-.slide--mint .hero-text h1 {
-    color: #2C5733;
+.slide--blush .hero-text h1 {
+    color: #543B32;
 }
 
-.slide--mint .hero-text p {
-    color: #62745A;
+.slide--blush .hero-text p {
+    color: #8B6E61;
 }
 
-/* 图片 16:9，卡片偏竖，于是按高度铺满、往右对齐，
-   左边那一截刚好被裁掉 —— 遗留在图里的标题文字就不会露出来 */
-.slide--mint .hero-media img {
-    object-position: 100% 50%;
+/* 第 3 屏：上传食谱主题（燕麦奶油色） */
+.slide--upload {
+    background:
+        radial-gradient(520px 300px at 82% 38%, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 70%),
+        linear-gradient(105deg, #FFFBF0 0%, #F9EED8 50%, #F1DDBB 100%);
+}
+
+.slide--upload .hero-text h1 {
+    color: #513A22;
+}
+
+.slide--upload .hero-text p {
+    color: #8C7354;
 }
 
 /* 整屏铺满的图片（如果某一屏想直接用整张图，套这个类） */
@@ -322,20 +429,29 @@ onBeforeUnmount(stopAuto)
     place-items: center;
     width: 40px;
     height: 40px;
-    padding-bottom: 3px;
+    padding: 0;
     border: 0;
     border-radius: 50%;
     background: rgba(255, 255, 255, .82);
     color: #3A342E;
-    font-size: 24px;
     line-height: 1;
     cursor: pointer;
     transform: translateY(-50%);
-    transition: background .2s ease;
+    transition: background .2s ease, box-shadow .2s ease, transform .2s ease;
 }
 
 .car-btn:hover {
     background: #fff;
+    box-shadow: 0 4px 14px rgba(60, 45, 30, .12);
+}
+
+.car-btn:active {
+    transform: translateY(-50%) scale(.94);
+}
+
+.car-arrow {
+    display: block;
+    margin: 0;
 }
 
 /* 两个 el-button 相邻时 Element Plus 会加左边距，这里不要 */

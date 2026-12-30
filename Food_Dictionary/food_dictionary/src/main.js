@@ -33,12 +33,16 @@ async function bootstrap() {
     app.mount('#app')
 }
 
-/* 后台修改系统设置后，前台不需要整页刷新：路由切换或重新回到本标签页时重新拉一次设置 */
+/* 后台修改系统设置或审核通过字典选项后，前台不需要整页刷新：路由切换或重新回到本标签页时重新拉一次 */
 router.afterEach(() => {
     useSettingsStore(pinia).load()
+    useDictionaryStore(pinia).load(true)
 })
 document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') useSettingsStore(pinia).load()
+    if (document.visibilityState === 'visible') {
+        useSettingsStore(pinia).load()
+        useDictionaryStore(pinia).load(true)
+    }
 })
 
 bootstrap()

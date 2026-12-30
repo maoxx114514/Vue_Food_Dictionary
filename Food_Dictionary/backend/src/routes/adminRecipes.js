@@ -4,6 +4,7 @@ import { requireAdmin, requireAdminWriter } from '../middleware/auth.js'
 import { integer } from '../utils/validate.js'
 import {
   approveSubmission,
+  deleteAdminRecipe,
   getSubmissionById,
   listAdminRecipes,
   rejectSubmission
@@ -53,6 +54,16 @@ router.post(
     const id = integer(req.params.id, '食谱编号', { min: 1 })
     const item = await rejectSubmission(req.admin.id, id, req.body?.reason)
     return ok(res, item, '已驳回该食谱')
+  })
+)
+
+router.delete(
+  '/:id',
+  requireAdminWriter,
+  asyncHandler(async (req, res) => {
+    const id = integer(req.params.id, '食谱编号', { min: 1 })
+    const item = await deleteAdminRecipe(id)
+    return ok(res, item, '食谱提交已删除')
   })
 )
 

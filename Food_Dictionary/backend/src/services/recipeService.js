@@ -5,7 +5,7 @@ import { materialsArray, integer, money, oneOf, stringArray, text, uniqueStringA
 import { safeJsonParse, toSubmission } from '../utils/mappers.js'
 import { getDishById, replaceDishRelations } from './dishService.js'
 import {
-  resolveApprovedDictionaryName,
+  resolveDictionaryName,
   resolveDictionaryByIdInTx,
   resolveDictionaryByNameInTx
 } from './dictionaryService.js'
@@ -37,7 +37,8 @@ async function prepareRecipePayload(payload = {}, { currentId = null } = {}) {
   )
   if (activeDup) throw new ApiError(409, `已经有同名食谱正在审核或已通过审核，请换一个名字`)
 
-  /* 方案 A：提交时所有引用的字典项都必须已通过审核，待审核 / 已驳回 / 已停用都会被拦截 */
+  /* 提交时可以包含「待审核」的自定义字典项（已通过 / 待审核都可以），
+     后端审核食谱时会再次校验：字典项必须已经通过「字典管理」审核才能通过食谱审核 */
   const catNames = uniqueStringArray(
     stringArray(payload.cats, '分类', { minItems: 1, maxItems: 10, maxLength: 20 })
   )
@@ -51,17 +52,18 @@ async function prepareRecipePayload(payload = {}, { currentId = null } = {}) {
   )
   const tags = uniqueStringArray(stringArray(payload.tags ?? [], '标签', { minItems: 0, maxItems: 15, maxLength: 20 }))
 
+  const submittable = { allowedStatuses: ['approved', 'pending'] }
   for (const cat of catNames) {
-    await resolveApprovedDictionaryName('categories', cat, '分类')
+    await resolveDictionaryName('categories', cat, '分类', submittable)
   }
-  const flavorRow = await resolveApprovedDictionaryName('flavors', flavorName, '口味')
-  const typeRow = await resolveApprovedDictionaryName('dishTypes', typeName, '菜品类型')
+  const flavorRow = await resolveDictionaryName('flavors', flavorName, '口味', submittable)
+  const typeRow = await resolveDictionaryName('dishTypes', typeName, '菜品类型', submittable)
   if (!typeRow.slot) throw new ApiError(400, '菜品类型缺少推荐角色，无法提交')
   for (const ing of ingredientNames) {
-    await resolveApprovedDictionaryName('ingredients', ing, '主要食材')
+    await resolveDictionaryName('ingredients', ing, '主要食材', submittable)
   }
   for (const scene of sceneNames) {
-    await resolveApprovedDictionaryName('scenes', scene, '适用场景')
+    await resolveDictionaryName('scenes', scene, '适用场景', submittable)
   }
 
   const materials = materialsArray(payload.materials, '所需食材', { minItems: 1, maxItems: 50 })
@@ -360,6 +362,17 @@ export async function approveSubmission(adminId, id) {
     submission: await getSubmissionById(id),
     dish: await getDishById(result.dishId, { publicOnly: false })
   }
+}
+
+export async function deleteAdminRecipe(id) {
+  return withTransaction(async (conn) => {
+    const row = await loadSubmissionRowForUpdate(conn, id)
+    if (row.status === 'approved' && row.approved_dish_id != null) {
+      throw new ApiError(409, '该食谱已审核通过并生成菜品，请先在「菜品管理」删除对应菜品，再回来删除审核记录')
+    }
+    await conn.query('DELETE FROM recipe_submission WHERE id = ?', [id])
+    return { id: row.id, name: row.name, status: row.status }
+  })
 }
 
 export async function rejectSubmission(adminId, id, reason) {

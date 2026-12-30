@@ -42,7 +42,7 @@ const route = useRoute()
 
         <div class="aside-foot">
             <div class="aside-foot-tag mono">MYSQL CONNECTED</div>
-            <div class="aside-foot-text">数据来自本地数据库 food_dictionary（端口 3308）</div>
+            <div class="aside-foot-text">数据来自本地数据库 food_dictionary（端口 3306）</div>
         </div>
     </aside>
 </template>

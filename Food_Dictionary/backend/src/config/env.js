@@ -17,7 +17,7 @@ export const uploadDir = path.join(root, 'uploads')
 export const env = {
   port: num(process.env.PORT, 3000),
   dbHost: process.env.DB_HOST || '127.0.0.1',
-  dbPort: num(process.env.DB_PORT, 3308),
+  dbPort: num(process.env.DB_PORT, 3306),
   dbUser: process.env.DB_USER || 'root',
   dbPassword: process.env.DB_PASSWORD || '',
   dbName: process.env.DB_NAME || 'food_dictionary',

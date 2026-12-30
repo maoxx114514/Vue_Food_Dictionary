@@ -26,9 +26,11 @@ export const getAdminRecipe = (id) => request.get(`/api/admin/recipes/${id}`)
 export const approveAdminRecipe = (id) => request.post(`/api/admin/recipes/${id}/approve`)
 export const rejectAdminRecipe = (id, reason) =>
     request.post(`/api/admin/recipes/${id}/reject`, { reason })
+export const deleteAdminRecipe = (id) => request.delete(`/api/admin/recipes/${id}`)
 
 /* -------------------- 字典管理 -------------------- */
 export const getAdminDictionaries = (params) => request.get('/api/admin/dictionaries', { params })
+export const getAdminDictionaryDishes = (id) => request.get(`/api/admin/dictionaries/${id}/dishes`)
 export const createAdminDictionary = (data) => request.post('/api/admin/dictionaries', data)
 export const updateAdminDictionary = (id, data) => request.put(`/api/admin/dictionaries/${id}`, data)
 export const deleteAdminDictionary = (id) => request.delete(`/api/admin/dictionaries/${id}`)
@@ -51,6 +53,7 @@ export const getAppUsers = (params) => request.get('/api/admin/app-users', { par
 export const getAppUserDetail = (id) => request.get(`/api/admin/app-users/${id}`)
 export const setAppUserStatus = (id, status) =>
     request.patch(`/api/admin/app-users/${id}/status`, { status })
+export const deleteAppUser = (id) => request.delete(`/api/admin/app-users/${id}`)
 
 /* -------------------- 系统设置 -------------------- */
 export const getAdminSettings = () => request.get('/api/admin/settings')

@@ -264,11 +264,79 @@ export async function adminUpdateDictionaryItem(id, payload = {}) {
   return getDictionaryItemById(id)
 }
 
+/* 字典项与菜品的关联关系：分类/食材/场景走关联表，口味/菜品类型走 dish 上的外键 */
+const DICT_DISH_RELATION_SQL = {
+  categories: `
+    SELECT d.id, d.name, d.emoji, d.image_url, d.is_on_shelf
+    FROM dish d
+    JOIN dish_category r ON r.dish_id = d.id
+    WHERE r.dict_item_id = ?
+    ORDER BY d.id ASC
+  `,
+  flavors: `
+    SELECT d.id, d.name, d.emoji, d.image_url, d.is_on_shelf
+    FROM dish d
+    WHERE d.flavor_id = ?
+    ORDER BY d.id ASC
+  `,
+  dish_types: `
+    SELECT d.id, d.name, d.emoji, d.image_url, d.is_on_shelf
+    FROM dish d
+    WHERE d.type_id = ?
+    ORDER BY d.id ASC
+  `,
+  ingredients: `
+    SELECT d.id, d.name, d.emoji, d.image_url, d.is_on_shelf
+    FROM dish d
+    JOIN dish_ingredient r ON r.dish_id = d.id
+    WHERE r.dict_item_id = ?
+    ORDER BY d.id ASC
+  `,
+  scenes: `
+    SELECT d.id, d.name, d.emoji, d.image_url, d.is_on_shelf
+    FROM dish d
+    JOIN dish_scene r ON r.dish_id = d.id
+    WHERE r.dict_item_id = ?
+    ORDER BY d.id ASC
+  `
+}
+
+async function queryAssociatedDishes(dim, id) {
+  const sql = DICT_DISH_RELATION_SQL[dim]
+  if (!sql) return []
+  return query(sql, [id])
+}
+
+/* 删除字典项前查询关联菜品：前端删除弹窗会展示这些菜品，存在关联菜品时不允许删除 */
+export async function listDictionaryAssociatedDishes(id) {
+  const row = await queryOne('SELECT * FROM dictionary_item WHERE id = ? LIMIT 1', [id])
+  if (!row) throw new ApiError(404, '字典项不存在')
+  const dishes = await queryAssociatedDishes(row.dim, id)
+  const dimKey = dbToDimension(row.dim)
+  return {
+    item: toDictionaryItem(row),
+    dimension: dimKey,
+    dimensionLabel: DIM_LABEL[dimKey] || '选项',
+    total: dishes.length,
+    dishes: dishes.map((d) => ({
+      id: d.id,
+      name: d.name,
+      emoji: d.emoji || '',
+      image: d.image_url || '',
+      isOnShelf: Boolean(d.is_on_shelf)
+    }))
+  }
+}
+
 export async function adminDeleteDictionaryItem(id) {
   const row = await queryOne('SELECT * FROM dictionary_item WHERE id = ? LIMIT 1', [id])
   if (!row) throw new ApiError(404, '字典项不存在')
-  if (row.status !== 'rejected') {
-    throw new ApiError(400, '只能删除已驳回的选项，其他状态请使用「停用」')
+  const dishes = await queryAssociatedDishes(row.dim, id)
+  if (dishes.length > 0) {
+    throw new ApiError(
+      409,
+      `该选项仍被 ${dishes.length} 道菜品使用，请先在「菜品管理」中删除关联菜品后再删除`
+    )
   }
   await query('DELETE FROM dictionary_item WHERE id = ?', [id])
 }
@@ -346,7 +414,10 @@ export async function resolveDictionaryName(dimKey, name, label, { allowedStatus
   )
   if (!row) throw new ApiError(400, `${label}「${value}」不存在，请重新选择或先到字典管理中添加`)
   if (!allowedStatuses.includes(row.status)) {
-    throw new ApiError(400, `${label}「${value}」${statusText(row.status)}，需要等待管理员审核通过后才能使用`)
+    if (row.status === 'pending') {
+      throw new ApiError(400, `${label}「${value}」待审核，需要等待管理员审核通过后才能使用`)
+    }
+    throw new ApiError(400, `${label}「${value}」${statusText(row.status)}，请重新选择`)
   }
   return row
 }
