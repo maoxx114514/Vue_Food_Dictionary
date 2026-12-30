@@ -86,7 +86,7 @@ flowchart LR
     U -->|http://IP:5174| A["后台 manner-system<br/>Vue 3 + Element Plus 暗色终端风"]
     F -->|"/api、/uploads（Vite 代理）"| B["Express API :3000"]
     A -->|"/api、/uploads（Vite 代理）"| B
-    B -->|mysql2 :3308| D[("MySQL 5.7<br/>food_dictionary")]
+    B -->|mysql2 :3306| D[("MySQL 5.7<br/>food_dictionary")]
     B --> S["uploads/ 本地图片目录"]
 ```
 
