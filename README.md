@@ -264,7 +264,7 @@ npm run build   # manner-system → dist/
 | --- | --- | --- |
 | `PORT` | `3000` | 后端监听端口 |
 | `HOST` | `0.0.0.0` | 监听地址（`0.0.0.0` 允许局域网访问） |
-| `DB_HOST` / `DB_PORT` | `127.0.0.1` / `3308` | MySQL 地址与端口 |
+| `DB_HOST` / `DB_PORT` | `127.0.0.1` / `3306` | MySQL 地址与端口 |
 | `DB_USER` / `DB_PASSWORD` | `root` / 空 | MySQL 账号密码 |
 | `DB_NAME` | `food_dictionary` | 数据库名 |
 | `JWT_SECRET` | 示例值 | **生产环境务必修改** |
