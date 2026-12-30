@@ -2,11 +2,6 @@
 
 > 一个集菜品检索、随机配餐、烹饪教学、食谱投稿与后台审核于一体的全栈菜品网站。
 
-<p align="center">
-  <img src="docs/screenshots/front-home.png" alt="一日食光首页" width="900" />
-  <br />
-  <sub>前台首页 · 轮播 + 动态分类 + 菜品卡片</sub>
-</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Vue-3.5-42b883?logo=vue.js&logoColor=white" alt="Vue 3" />
