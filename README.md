@@ -2,6 +2,15 @@
 
 > 一个集菜品检索、随机配餐、烹饪教学、食谱投稿、动态字典与后台审核于一体的全栈菜品网站。
 
+ <p align="center">
+  <img src="https://img.shields.io/badge/Vue-3.5-42b883?logo=vue.js&logoColor=white" alt="Vue 3" />
+  <img src="https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white" alt="Vite" />
+  <img src="https://img.shields.io/badge/Pinia-4-ffd859?logo=pinia&logoColor=black" alt="Pinia" />
+  <img src="https://img.shields.io/badge/Element%20Plus-2.14-409EFF" alt="Element Plus" />
+  <img src="https://img.shields.io/badge/Express-4.21-000000?logo=express&logoColor=white" alt="Express" />
+  <img src="https://img.shields.io/badge/MySQL-5.7-4479A1?logo=mysql&logoColor=white" alt="MySQL" />
+</p>
+
 > 说明：本文件位于 `Food_Dictionary/` 目录内；仓库最外层（`E:\vue期末作业\README.md`）还有一份带完整界面截图的总览 README。正式项目与数据库脚本均在 `Food_Dictionary/` 子目录内。
 
 ## 项目简介
