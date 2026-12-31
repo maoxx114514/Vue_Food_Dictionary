@@ -14,7 +14,7 @@ npm run preview  # 预览打包结果：http://localhost:4174（同样带 /api�
 
 - 默认地址 `http://localhost:5174/`，端口已在 `vite.config.js` 中固定并 `strictPort: true`（被占用会直接报错，不会悄悄换端口）。  
 - 开发/预览时 Vite 会把 `/api`、`/uploads` 代理到 `http://localhost:3000`，局域网内使用 `http://你的IP:5174` 也是同源请求；生产环境用 Nginx 同源反代，或两种前后端分开部署时用 `.env.production` 的 `VITE_API_BASE_URL` 覆盖地址。  
-- 登录账号：`admin`　密码：`123456`
+- 初始登录账号：`admin`　密码：`123456`（来自 `../backend/sql/food_dictionary_init.sql`）
 
 ## 技术栈
 
@@ -39,9 +39,9 @@ manner-system
    ├─ App.vue                # <RouterView />
    ├─ router.js              # 路由表 + 登录守卫
    ├─ style.css              # 全局样式 + Element Plus 主题变量覆盖
-   ├─ mock/data.js           # 界面常量：字典维度、推荐角色等；另保留旧静态数组，仅被已停用的遗留页面 MyCategories.vue 引用
+   ├─ mock/data.js           # 仅保留字典维度与推荐角色常量（供 MyDictionary.vue 使用，已无任何静态 mock 数据）
    ├─ api/index.js           # 后台接口封装（登录、概览、菜品、字典、食谱审核、管理员、前台用户、设置）
-   ├─ utils/adminAuth.js     # 后台登录态：token 与当前管理员信息的存取、角色判断（super_admin / editor）
+   ├─ utils/adminAuth.js     # 后台登录态：token 与当前管理员信息的存取、角色判断（super_admin / editor / guest）
    ├─ utils/request.js       # Axios 实例 + token 拦截器 + 响应拆包
    ├─ utils/normalize.js     # 后端返回字段 → 页面展示字段整理
    ├─ utils/url.js           # 后端静态资源 /uploads 地址拼接
@@ -60,7 +60,6 @@ manner-system
          ├─ MyDishes.vue     # 菜品管理（搜索 / 筛选 / 分页 / 增删改 / 上下架）
          ├─ MyRecipeAudit.vue # 食谱审核（搜索 / 状态筛选 / 查看详情 / 通过 / 驳回 / 删除）
          ├─ MyDictionary.vue # 字典管理（五维度字典 + 审核 / 启停 / 编辑 / 新增 / 删除）
-         ├─ MyCategories.vue # 旧分类管理（路由已重定向到字典管理）
          ├─ MyUsers.vue      # 管理员管理（后台管理员账号、角色、启用状态）
          ├─ MyAppUsers.vue   # 前台用户（前台注册用户列表、搜索、启用/禁用、查看上传的食谱、删除用户）
          └─ MySettings.vue   # 系统设置（4 项设置表单 + 保存）
@@ -122,6 +121,6 @@ manner-system
 ## 接口对接说明
 
 - 所有页面通过 `src/api/index.js` 调用后端 `/api/admin/*`；后台 token 存在 `localStorage.token`，请求头 `Authorization: Bearer <token>`，401 时清 token 并跳回登录页。
-- 管理员账号来自 `admin_user` 表（初始 admin / editor / guest，密码 123456）；`MyUsers.vue` 可新增/编辑/重置密码/禁用/删除管理员，写操作仅 `super_admin` 可执行。
+- 管理员账号来自 `admin_user` 表（`food_dictionary_init.sql` 初始仅 `admin / 123456`，超级管理员；其他角色可在管理员管理页新增）；`MyUsers.vue` 可新增/编辑/重置密码/禁用/删除管理员，写操作仅 `super_admin` 可执行。
 - `MyAppUsers.vue` 对应前台注册用户（`app_user` 表），只查看、启用/禁用、查看其上传的食谱，不管理后台管理员。
-- `MyCategories.vue` 是早期静态分类页的保留文件，路由已重定向到「字典管理」，页面不再使用。
+

@@ -5,8 +5,6 @@ import { displayAvatar } from '../utils/normalize.js'
 import { relativeUploadUrl } from '../utils/url.js'
 import { isImageAvatar } from '../utils/avatar.js'
 
-export const ACCOUNTS_KEY = 'fd_accounts'
-
 /* ===================================================================
    登录 / 注册 / 个人资料（Pinia + 后端 /api/auth/*）
    - token 保存在 localStorage('token')，请求拦截器会以 Bearer 方式携带

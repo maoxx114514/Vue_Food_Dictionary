@@ -6,7 +6,7 @@
 
 - 数据库设计：[docs/database-design.md](docs/database-design.md)
 - 数据库结构与数据脚本（Navicat 导出）：[sql/food_dictionary.sql](sql/food_dictionary.sql)（不含 `CREATE DATABASE`/`USE`，需先创建并选中 `food_dictionary` 库再运行；会 `DROP TABLE` 重建并覆盖现有数据）
-- 一键导入版：[sql/food_dictionary_init.sql](sql/food_dictionary_init.sql)（开头已加 `CREATE DATABASE IF NOT EXISTS` 与 `USE`，可直接对整个 MySQL 连接运行；项目根目录也保留了一份副本 `food_dictionary_init.sql`；同样会 `DROP TABLE` 重建并覆盖数据）
+- 一键导入版：[sql/food_dictionary_init.sql](sql/food_dictionary_init.sql)（开头已加 `CREATE DATABASE IF NOT EXISTS` 与 `USE`，可直接对整个 MySQL 连接运行；项目根目录 `Food_Dictionary/` 下也保留了一份副本 `food_dictionary_init.sql`；同样会 `DROP TABLE` 重建并覆盖数据；所有文档的“初始数据”均以本文件为准）
 - 字段说明：[../food_dictionary/docs/dish-attributes.md](../food_dictionary/docs/dish-attributes.md)
 
 ## 启动
@@ -32,16 +32,17 @@ npm start         # node src/index.js
 | `CORS_ORIGIN` | `http://localhost:5173,http://localhost:5174`（模板默认） | 允许跨域的前端地址（逗号分隔，留空=允许所有来源）。仅当前端直连后端（设置了 `VITE_API_BASE_URL`）时才用到；开发/预览经 Vite 代理属于同源请求。本机 `.env` 里还额外加了 `127.0.0.1` 的两个地址 |
 | `UPLOAD_MAX_MB` | `10` | 单张图片大小上限的兜底值（MB）；后台「系统设置」里的图片大小上限优先 |
 
-## 默认账号（来自 food_dictionary.sql）
+## 初始数据与默认账号（来自 food_dictionary_init.sql）
 
 | 角色 | 账号 | 密码 | 说明 |
 | --- | --- | --- | --- |
-| 后台管理员 | `admin` | `123456` | 超级管理员（`super_admin`） |
-| 后台管理员 | `editor` | `123456` | 编辑（`editor`） |
-| 后台管理员 | `guest` | `123456` | 访客（`guest`，默认停用） |
-| 前台用户 | `admin` | `123456` | 补充的演示用户，密保问题「你最喜欢的菜是什么？」 |
+| 后台管理员 | `admin` | `123456` | 超级管理员（`super_admin`），初始仅此 1 个后台账号 |
+| 前台用户 | `admin` | `123456` | 昵称 admin，密保问题「你最喜欢的菜是什么？」 |
+| 前台用户 | `cooper` | `123456` | 昵称 cooper，密保问题「你的生日是几月几号？」 |
 
 所有种子账号的密码都是 `123456`，对应数据库里存的是 bcrypt 哈希（不是明文）。
+
+`food_dictionary_init.sql` 的初始数据：`admin_user` 1 条、`app_user` 2 条、`dictionary_item` 40 条（分类 6、口味 8、菜品类型 7、主要食材 11、适用场景 8；含 1 项已驳回、1 项已停用示例）、`tag` 21 条、`dish` 18 条（全部上架）、`recipe_submission` 0 条、`sys_setting` 4 条；关联表 `dish_category` 27、`dish_ingredient` 40、`dish_scene` 46、`dish_tag` 36、`dish_material` 89、`dish_step` 85、`dish_tip` 35；互动表 `user_like` 1、`user_favorite` 1、`user_browse_history` 6（均为 `cooper` 的演示数据）。
 
 ## 接口一览（统一前缀 `/api`，返回格式 `{ code, message, data }`）
 
@@ -101,6 +102,6 @@ npm start         # node src/index.js
 
 - 开发/预览时两个前端通过 Vite 代理把 `/api`、`/uploads` 转发到 3000 端口（同源请求，不依赖 CORS）；只有在前端 `.env.production` 里设置 `VITE_API_BASE_URL` 直连后端时，才需要把前端地址加入 `CORS_ORIGIN`（`.env.example` 模板为 localhost，本机 `.env` 另含 `127.0.0.1`）。如果改了前端或后端端口，记得同步更新 Vite 代理目标和 `CORS_ORIGIN`。
 - 启动日志出现 `无法连接 MySQL` 时，先确认 phpStudy 的 MySQL 已启动且端口是 3306、`.env` 里账号密码正确。
-- 两家前端（前台 5173、后台 5174）已经改用这里的接口；`manner-system/src/mock/data.js` 仍保留旧静态数组，但仅被已重定向停用的遗留页面 `MyCategories.vue` 引用（其余页面不再使用）；`food_dictionary/public/api/dishes.json` 已不再被页面使用。
+- 两家前端（前台 5173、后台 5174）已经全部改用这里的接口；`manner-system/src/mock/data.js` 现在只保留字典维度与推荐角色常量（`DICTIONARY_DIMENSIONS` / `SLOT_OPTIONS` / `SLOT_LABEL`，供 `MyDictionary.vue` 使用），旧静态数组与遗留的 `MyCategories.vue` 已删除；`food_dictionary/public/api/dishes.json` 等静态演示数据也已删除，以数据库初始数据为唯一数据源。
 - 图片上传接口：`POST /api/upload/image` 使用 `multipart/form-data` 的 `file` 字段，前端默认先压缩成 webp 再上传，数据库只保存 `/uploads/...` 路径；大小上限读取后台「系统设置」的 `uploadLimit`。
-- 账号数据：前台默认账号 `admin / 123456` 保存在 `app_user`；后台管理员在 `admin_user`（admin / editor / guest，密码均为 123456）。
+- 账号数据：前台默认账号 `admin / 123456`、`cooper / 123456` 保存在 `app_user`；后台管理员初始只有 `admin / 123456`（`admin_user`），其他角色可在后台「管理员管理」中新增。

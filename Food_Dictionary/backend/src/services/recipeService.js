@@ -260,7 +260,7 @@ export async function listAdminRecipes({ status, keyword, page, pageSize } = {})
 
 async function loadSubmissionRowForUpdate(conn, id) {
   const [rows] = await conn.query(
-    `${SUBMISSION_SELECT.replace('FROM recipe_submission rs', 'FROM recipe_submission rs')} WHERE rs.id = ? LIMIT 1 FOR UPDATE`,
+    `${SUBMISSION_SELECT} WHERE rs.id = ? LIMIT 1 FOR UPDATE`,
     [id]
   )
   const row = rows[0]

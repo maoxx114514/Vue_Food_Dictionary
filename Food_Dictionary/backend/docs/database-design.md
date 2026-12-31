@@ -3,7 +3,7 @@
 > 对应数据库脚本：[food_dictionary.sql](../sql/food_dictionary.sql)（Navicat 导出的结构 + 数据）  
 > 适用环境：Windows + phpStudy（MySQL **5.7.26**，端口 **3306**），字符集 `utf8mb4`，排序规则 `utf8mb4_general_ci`，存储引擎 InnoDB。
 
-数据库已接入并跑通：Express 后端（`backend/`，端口 3000）读写本库，前台（`food_dictionary`，5173）和后台（`manner-system`，5174）均已通过接口对接，完成「注册/登录 → 上传食谱（图片上传 + 字典自定义）→ 后台审核 → 通过写入菜品库 → 前台展示」全流程。本文档与 `sql/food_dictionary.sql` 同步维护。
+数据库已接入并跑通：Express 后端（`backend/`，端口 3000）读写本库，前台（`food_dictionary`，5173）和后台（`manner-system`，5174）均已通过接口对接，完成「注册/登录 → 上传食谱（图片上传 + 字典自定义）→ 后台审核 → 通过写入菜品库 → 前台展示」全流程。本文档的初始数据以 `sql/food_dictionary_init.sql` 为准（与 `sql/food_dictionary.sql` 的数据一致）。
 
 ---
 
@@ -12,7 +12,7 @@
 | 文件 | 作用 |
 | --- | --- |
 | `backend/sql/food_dictionary.sql` | Navicat 导出的结构 + 数据：17 张表（`admin_user`、`app_user`、`dictionary_item`、`tag`、`dish`、`dish_category`、`dish_ingredient`、`dish_scene`、`dish_tag`、`dish_material`、`dish_step`、`dish_tip`、`recipe_submission`、`user_like`、`user_favorite`、`user_browse_history`、`sys_setting`）、索引、27 个外键，以及当前开发数据（字典/账号/菜品/步骤/审核提交/系统设置）。**不含 `CREATE DATABASE` / `USE`**，需先在 Navicat 里创建并选中 `food_dictionary` 库再「运行 SQL 文件」；会 `DROP TABLE` 后重建并覆盖现有数据，只适合空库/开发库。 |
-| `backend/sql/food_dictionary_init.sql` | 上述导出文件的一键导入版：开头新增 `CREATE DATABASE IF NOT EXISTS food_dictionary` 与 `USE food_dictionary`（并把 `app_user.avatar_value` 的默认值修正为 `👤`），可直接对整个连接运行；项目根目录的 `food_dictionary_init.sql` 是同一份副本。工作目录。 |
+| `backend/sql/food_dictionary_init.sql` | 上述导出文件的一键导入版：开头新增 `CREATE DATABASE IF NOT EXISTS food_dictionary` 与 `USE food_dictionary`（并把 `app_user.avatar_value` 的默认值修正为 `👤`），可直接对整个连接运行；`Food_Dictionary/food_dictionary_init.sql` 是同一份副本。本文档与各 README 中的初始数据均以本文件为准。 |
 | `backend/docs/database-design.md` | 本文档，说明表结构、关系、状态流转与接入方式。 |
 
 ---
@@ -68,7 +68,7 @@ dish ──< dish_tip（小贴士）
 | `last_login_at` | DATETIME | 最后登录时间 |
 | `created_at` | DATETIME | 创建时间 |
 
-初始种子：`admin`（超级管理员，密码 `123456`）、`editor`（运营小张，密码 `123456`）、`guest`（访客，停用，密码 `123456`）。
+初始种子：只有 `admin`（超级管理员，密码 `123456`）。`editor` / `guest` 等角色可在后台「管理员管理」中新增或编辑；当前 `food_dictionary_init.sql` 未预置这两个账号。
 
 ### 3.2 `app_user` 前台注册用户
 
@@ -85,7 +85,7 @@ dish ──< dish_tip（小贴士）
 | `status` | TINYINT(1) | 1 正常 / 0 禁用 |
 | `created_at` / `updated_at` | DATETIME | 创建 / 更新时间 |
 
-初始种子：`foodie01`（爱做饭的小林）、`gaogao`（高一点）、`liuyang`（刘洋）、`mimi`（咪咪）、`zhangsan`（张三），外加一个前台演示账号 `admin`（昵称 admin），密码均为 `123456`，密保答案均为 `番茄炒蛋`。`init.sql` 初始共 6 个前台账号。
+初始种子：`admin`（昵称 admin，密保问题「你最喜欢的菜是什么？」）与 `cooper`（昵称 cooper，密保问题「你的生日是几月几号？」），密码均为 `123456`。`food_dictionary_init.sql` 初始共 2 个前台账号。
 
 > 头像图片：数据库存图片 URL/相对路径而不是 base64（前端上传接口返回 `/uploads/...` 后保存该路径；预设头像存 emoji 关键字）。`emoji`/`avatar_value` 存原始 emoji 字符，前端由 `EmojiIcon` 映射为本地 SVG（兼容 Win7/8 等没有 emoji 字体的系统）。
 
@@ -110,15 +110,15 @@ dish ──< dish_tip（小贴士）
 
 索引：`UNIQUE(dim, name)`、`KEY(dim, status, sort)`。
 
-初始数据共 41 项：
+初始数据共 40 项：
 
 | 维度 `dim` | 已通过（approved） | 待审核 / 驳回 / 停用 |
 | --- | --- | --- |
-| `categories` | 减脂、清淡、快手早餐、香辣、汤品、甜品 | 一人食（pending） |
-| `flavors` | 清淡、咸鲜、酸甜、香辣、甜香 | 麻辣（pending）、酸辣（rejected）、蒜香（disabled） |
-| `dish_types` | 主食(staple)、荤菜(meat)、素菜(veg)、汤品(soup)、甜品(dessert) | 卤味(meat, pending) |
-| `ingredients` | 鸡肉、畜肉、水产(seafood)、蛋类、奶制品、豆类、蔬菜、菌菇、主食、薯类 | 海鲜(seafood, pending) |
-| `scenes` | 早餐、午餐、晚餐、夜宵、下午茶、下饭、减脂、宴客 | 聚会（pending） |
+| `categories` | 减脂、清淡、快手早餐、香辣、汤品、甜品 | 无 |
+| `flavors` | 清淡、咸鲜、酸甜、香辣、甜香、麻辣 | 酸辣（rejected）、蒜香（disabled） |
+| `dish_types` | 主食(staple)、荤菜(meat)、素菜(veg)、汤品(soup)、甜品(dessert)、卤味(meat)、快餐(other) | 无 |
+| `ingredients` | 鸡肉、畜肉、水产(seafood)、蛋类、奶制品、豆类、蔬菜、菌菇、主食、薯类、海鲜(seafood) | 无 |
+| `scenes` | 早餐、午餐、晚餐、夜宵、下午茶、下饭、减脂、宴客 | 无 |
 
 **字典状态流转**
 
@@ -129,9 +129,9 @@ dish ──< dish_tip（小贴士）
   pending ──驳回──> rejected（带 reject_reason）
   approved ──停用──> disabled（已有菜品仍可展示，但新筛选/新选择不再出现）
   disabled ──启用──> approved
-  rejected / 未被引用的项 ──删除──> 物理删除
+  任意状态 ──删除──> 未被关联菜品引用时物理删除
 
-被 dish 或 *_json 快照引用的字典项不建议物理删除，只停用。
+被菜品关联的字典项不允许物理删除（删除接口返回 409 并列出关联菜品，需先到「菜品管理」删除这些菜品）；审核/驳回原因快照不会阻止删除。
 ```
 
 **审核通过新选项时**：后台修改 `status='approved'`、`reviewed_by_admin_id`、`reviewed_at`；前台筛选和推荐只读取 `status='approved'` 的项，因此下一轮数据加载会自动生效。
@@ -140,7 +140,7 @@ dish ──< dish_tip（小贴士）
 
 | 表 | 列 | 说明 |
 | --- | --- | --- |
-| `tag` | `id` PK、`name` VARCHAR(20) UNIQUE | 自由标签（如 高蛋白、下饭、低卡、暖胃、秋冬…），初始 19 个（后台可新增） |
+| `tag` | `id` PK、`name` VARCHAR(20) UNIQUE | 自由标签（如 高蛋白、下饭、低卡、暖胃、秋冬…），初始 21 个（含少量测试标签，可在菜品/食谱中继续新增） |
 | `dish_tag` | `dish_id`、`tag_id`、`sort_no`，PK(dish_id, tag_id) | 菜品与标签多对多，`sort_no` 保留标签展示顺序 |
 
 ### 3.5 `dish` 菜品
@@ -177,7 +177,7 @@ dish ──< dish_tip（小贴士）
 
 三个 `dict_item_id` 均外键指向 `dictionary_item.id`（不限定 `dim`，由应用层保证对应维度），菜品删除时级联删除关系。
 
-初始数据：分类关系 24 条、食材关系 37 条、场景关系 42 条。
+初始数据：分类关系 27 条、食材关系 40 条、场景关系 46 条。
 
 ### 3.7 `dish_material` / `dish_step` / `dish_tip` 烹饪教学
 
@@ -187,7 +187,7 @@ dish ──< dish_tip（小贴士）
 | `dish_step` | `id`, `dish_id`, `step_no`, `content` VARCHAR(500)；`UNIQUE(dish_id, step_no)` | 烹饪步骤，**步数不限**，对应「可自定义添加步骤」 |
 | `dish_tip` | `id`, `dish_id`, `sort_no`, `content` VARCHAR(500) | 小贴士，可多条 |
 
-初始数据：食材 76 条、步骤 78 条、小贴士 32 条，与前台 `public/api/dishes.json` 内容一致。
+初始数据：所需食材 89 条、步骤 85 条、小贴士 35 条（全部来自 `food_dictionary_init.sql` 的 18 道初始菜品）。
 
 ### 3.8 `recipe_submission` 食谱审核提交
 
@@ -219,7 +219,7 @@ dish ──< dish_tip（小贴士）
 | `user_favorite` | `user_id`, `dish_id`, `created_at`；PK(user_id, dish_id) | 收藏 |
 | `user_browse_history` | `user_id`, `dish_id`, `viewed_at`；PK(user_id, dish_id)，`KEY(user_id, viewed_at)` | 浏览记录：每道菜一行，重复浏览只是更新 `viewed_at`；页面展示按 `viewed_at DESC LIMIT 10` 取最近 10 条，超出可定期清理或用查询限制 |
 
-初始演示数据：用户 `foodie01` 点赞 2 条、收藏 1 条、浏览 3 条。
+初始演示数据：用户 `cooper`（`app_user.id=10`）点赞 1 条（菜品 20 番茄肥牛卷）、收藏 1 条（菜品 20）、浏览记录 6 条（菜品 2、3、7、13、20、22）。
 
 ### 3.10 `sys_setting` 系统设置
 
@@ -245,7 +245,7 @@ dish ──< dish_tip（小贴士）
 2. 后端插入 `recipe_submission`：`status='pending'`，字典名称写进 `*_json` 快照；允许引用 `pending` 的自定义字典项（`rejected` / `disabled` 会被拦截）。管理员审核通过食谱前，需先到「字典管理」把这些 `pending` 选项审核为 `approved`，否则通过接口会返回 400 提示。
 3. 后台列表查询 `recipe_submission`，按 `status` / 关键词筛选。
 
-审核通过（建议在一个事务里）：
+审核通过（后端在一个事务里执行）：
 
 ```sql
 START TRANSACTION;
@@ -304,10 +304,10 @@ WHERE id = ? AND status = 'pending';
    若使用未改写的原始导出 `backend/sql/food_dictionary.sql`，则需先在连接下创建 `food_dictionary` 库（字符集 `utf8mb4`、排序规则 `utf8mb4_general_ci`），右键该库 →「运行 SQL 文件…」再选择它。
 4. 完成后右键连接 →「刷新」，`food_dictionary` 下应有 17 张表：
    `admin_user`、`app_user`、`dictionary_item`、`tag`、`dish`、`dish_category`、`dish_ingredient`、`dish_scene`、`dish_tag`、`dish_material`、`dish_step`、`dish_tip`、`recipe_submission`、`user_like`、`user_favorite`、`user_browse_history`、`sys_setting`。
-5. 抽查（运行数据库导出时的行数）：
-   - `admin_user` 3 行、`app_user` 10 行、`dictionary_item` 43 行、`tag` 20 行；
-   - `dish` 19 行（其中 2 道下架）、`dish_material` 93 行、`dish_step` 86 行、`dish_tip` 36 行；
-   - `recipe_submission` 8 行（2 待审核 / 4 已通过 / 2 已驳回）；`sys_setting` 4 行（siteName / slogan / showKcal / uploadLimit）。
+5. 抽查（`food_dictionary_init.sql` 初始数据的行数）：
+   - `admin_user` 1 行、`app_user` 2 行、`dictionary_item` 40 行、`tag` 21 行；
+   - `dish` 18 行（全部上架）、`dish_material` 89 行、`dish_step` 85 行、`dish_tip` 35 行；
+   - `recipe_submission` 0 行；`sys_setting` 4 行（siteName / slogan / showKcal / uploadLimit）。
 
 ### 以后 Node 后端连接配置示例（Express + mysql2）
 
@@ -330,20 +330,20 @@ const pool = mysql.createPool({
 
 ---
 
-## 6. 数据统计（`food_dictionary.sql` 导出时的运行数据）
+## 6. 初始数据统计（`food_dictionary_init.sql`）
 
 | 表 | 行数 | 备注 |
 | --- | --- | --- |
-| `admin_user` | 3 | admin / editor / guest（密码均 123456，guest 停用） |
-| `app_user` | 10 | foodie01 等 5 个演示用户 + admin/cooper/金叶 等运行期注册账号 |
-| `dictionary_item` | 43 | 含种子及运行期新增/审核过的字典项 |
-| `tag` | 20 | 从菜品与审核提交中的 tags 去重 |
-| `dish` | 19 | 初始 16 道 + 审核通过生成的菜品；2 道下架（番茄牛腩汤、麻婆豆腐） |
-| `dish_category` / `dish_ingredient` / `dish_scene` | 28 / 41 / 47 | 菜品与字典关系 |
-| `dish_tag` | 37 | 菜品标签关系 |
-| `dish_material` / `dish_step` / `dish_tip` | 93 / 86 / 36 | 烹饪教学 |
-| `recipe_submission` | 8 | 2 待审核 / 4 已通过 / 2 已驳回 |
-| `user_like` / `user_favorite` / `user_browse_history` | 19 / 3 / 13 | 用户互动 |
-| `sys_setting` | 4 | siteName / slogan / showKcal / uploadLimit |
+| `admin_user` | 1 | 仅 admin（密码 123456，超级管理员） |
+| `app_user` | 2 | admin、cooper（密码均为 123456） |
+| `dictionary_item` | 40 | 分类 6、口味 8（含 1 驳回 1 停用）、菜品类型 7、主要食材 11、适用场景 8 |
+| `tag` | 21 | 来自初始菜品（含少量测试标签） |
+| `dish` | 18 | 原 16 道演示菜 + 番茄肥牛卷 + 可可燕麦曲奇（无黄油版）；全部上架 |
+| `dish_category` / `dish_ingredient` / `dish_scene` | 27 / 40 / 46 | 菜品与字典关系 |
+| `dish_tag` | 36 | 菜品标签关系 |
+| `dish_material` / `dish_step` / `dish_tip` | 89 / 85 / 35 | 烹饪教学 |
+| `recipe_submission` | 0 | 初始无投稿 |
+| `user_like` / `user_favorite` / `user_browse_history` | 1 / 1 / 6 | 均为前台用户 `cooper` 的演示数据 |
+| `sys_setting` | 4 | siteName=一日食光 / slogan=今天吃什么？ / showKcal=true / uploadLimit=10 |
 
-> 备注：前台提交食谱、菜谱审核通过、后台增删改菜品、字典审核、用户互动等都会实时写入这些表。
+> 备注：以上均为 `sql/food_dictionary_init.sql` 初始数据；运行期前台提交食谱、审核通过生成菜品、后台增删改菜品、字典审核、用户互动等都会实时写入这些表（重新执行脚本会恢复为上述初始状态）。

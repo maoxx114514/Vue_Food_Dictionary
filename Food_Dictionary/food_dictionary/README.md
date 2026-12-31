@@ -18,7 +18,7 @@ npm run preview  # 预览打包结果：http://localhost:4173（同样带 /api�
 - 前后端分别部署在不同域名时，在项目根目录 `.env.production` 写 `VITE_API_BASE_URL=https://api.你的域名`（默认留空 = 相对路径）。
 - 生产环境用 Nginx 同源转发即可：`/api/`、`/uploads/` 反代到后端 `127.0.0.1:3000`，其余交给 `dist/` 静态文件。
 
-演示账号：`admin` / `123456`（也可在登录页注册新账号，密保问题用于找回密码）。
+初始演示账号（来自 `../backend/sql/food_dictionary_init.sql`）：`admin / 123456`、`cooper / 123456`，也可在登录页注册新账号（密保问题用于找回密码）。
 
 后台管理地址：`http://localhost:5174`（见 `../manner-system/README.md`，管理员 admin / 123456）。
 
@@ -84,7 +84,7 @@ src/
 └── style.css              # 全局样式 + Element Plus 主题变量
 
 public/icons/emoji/        # 本地 SVG 图标（文件名 = emoji 码点，如 1f357.svg）
-docs/dish-attributes.md    # 菜品属性清单（字段/枚举/16 道菜关键属性）
+docs/dish-attributes.md    # 菜品属性清单（字段/枚举/18 道初始菜品关键属性）
 ```
 
 ## 本地 SVG 图标（兼容性说明）
@@ -130,7 +130,7 @@ docs/dish-attributes.md    # 菜品属性清单（字段/枚举/16 道菜关键�
 - 入口：登录页底部「还没有账号？点这里注册」/「忘记密码」，路由 `/register`、`/forgot`（未登录可访问）。
 - 注册（`Register.vue`）必填：账号（2~16 位中文/字母/数字/下划线，用于登录）、昵称（1~12 字，显示在页面上）、密码（至少 6 位）与确认密码、密保问题（预设或自定义，后端上限 50 字）、密保答案（页面输入上限 30 字）；调用 `POST /api/auth/register` 写入 `app_user`，密码与密保答案由后端 bcrypt 加密保存。
 - 忘记密码（`ForgotPassword.vue`）两步：输入用户名 → `GET /api/auth/password-question` 返回密保问题；回答答案（去首尾空格、忽略大小写）+ 设置新密码 → `POST /api/auth/reset-password`。
-- 默认账号 `admin / 123456` 的密保问题为「你最喜欢的菜是什么？」，答案「番茄炒蛋」。
+- 初始账号 `admin / 123456` 的密保问题为「你最喜欢的菜是什么？」，`cooper / 123456` 的密保问题为「你的生日是几月几号？」（密保答案以数据库中的 bcrypt 哈希为准，注册时自行设置的答案请牢记）。
 
 ## 站点设置（后台可改，前台自动同步）
 

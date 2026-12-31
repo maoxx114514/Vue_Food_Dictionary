@@ -10,8 +10,6 @@ import { useUserStore } from './user.js'
    - 新上传 / 修改后重新提交 → 等待后台管理员审核
    - 审核通过后，后端会把食谱写入菜品库，前台「全部餐食」中可见
    =================================================================== */
-export const RECIPE_PREFIX = 'fd_recipes_'
-
 const STATUS_LABELS = {
     pending: '待审核',
     approved: '已通过',
