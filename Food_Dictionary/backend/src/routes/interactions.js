@@ -1,3 +1,4 @@
+// [文件说明] 前台点赞、收藏与浏览记录接口
 import { Router } from 'express'
 import { asyncHandler, ok, ApiError } from '../utils/http.js'
 import { optionalUser, requireUser } from '../middleware/auth.js'
@@ -10,14 +11,17 @@ import {
   toggleLike
 } from '../services/interactionService.js'
 
+// 创建路由实例
 const router = Router()
 
+// 接口路由：GET /me
 router.get(
   '/me',
   requireUser,
   asyncHandler(async (req, res) => ok(res, await listMyInteractions(req.appUser.id)))
 )
 
+// 接口路由：POST /likes/:dishId/toggle
 router.post(
   '/likes/:dishId/toggle',
   requireUser,
@@ -28,6 +32,7 @@ router.post(
   })
 )
 
+// 接口路由：POST /favorites/:dishId/toggle
 router.post(
   '/favorites/:dishId/toggle',
   requireUser,
@@ -38,7 +43,7 @@ router.post(
   })
 )
 
-/* 记录浏览：未登录时静默忽略（前台游客也能打开教学弹窗） */
+// 接口路由：POST /history
 router.post(
   '/history',
   optionalUser,
@@ -49,6 +54,7 @@ router.post(
   })
 )
 
+// 接口路由：DELETE /history
 router.delete(
   '/history',
   requireUser,
@@ -58,7 +64,7 @@ router.delete(
   })
 )
 
-/* 兼容：直接按菜品 id 清除/处理不合法的路径提示 */
+// 接口路由：ALL /*
 router.all(
   '/*',
   asyncHandler(async () => {

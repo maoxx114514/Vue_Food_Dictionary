@@ -1,13 +1,8 @@
+// [文件说明] 前台 Axios 实例：接口前缀、Token 注入和错误提示
 import axios from 'axios'
-import { API_BASE } from './url.js'
+import { API_BASE } from './index.js'
 
-/* ===================================================================
-   Axios 实例（统一封装）
-   - baseURL：默认留空走相对路径 /api（由 Vite 代理或 Nginx 转发到后端），
-     前后端分别部署时用 .env 的 VITE_API_BASE_URL 指定完整后端地址
-   - 请求拦截器：自动带上登录 token（localStorage 里存的是后端返回的原始 JWT）
-   - 响应拦截器：把 { code, message, data } 统一拆包成 data，出错时给出可读的报错信息
-   =================================================================== */
+// 创建 Axios 实例
 const request = axios.create({
     baseURL: API_BASE,
     timeout: 15000

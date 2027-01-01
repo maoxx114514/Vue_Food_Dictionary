@@ -1,61 +1,44 @@
 <script setup>
-/* ===================================================================
-   AllDishes.vue —— 全部餐食（主动找菜 + 烹饪教学）
-   技术点：
-   - 菜品数据来自 Pinia 的 dish store（内部是 Axios 请求 GET /api/dishes）
-   - 筛选条件放在 Pinia 的 filter store，切页面回来条件还在
-   - 点击菜品卡片 → 打开 DishTutorial 弹窗看烹饪步骤
-   =================================================================== */
+// [文件说明] 全部餐食页：按口味、场景和关键词筛选菜品
+
 import { ref, computed, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
-import DishCard from './DishCard.vue'
-import DishTutorial from './DishTutorial.vue'
+import DishCard from './subcomponents/DishCard.vue'
+import DishTutorial from './subcomponents/DishTutorial.vue'
 import { useDishStore } from '../stores/dish.js'
 import { useFilterStore } from '../stores/filter.js'
 import { useDictionaryStore } from '../stores/dictionary.js'
-import { difficultyChoices, sortOptions } from '../data/options.js'
 
+// 菜品状态实例
 const dishStore = useDishStore()
+// 筛选条件实例
 const filterStore = useFilterStore()
+// 字典状态实例
 const dictStore = useDictionaryStore()
 
-/* 分类 / 口味 / 菜品类型 / 主要食材 / 适用场景 的候选项来自动态字典，只展示「已通过审核」的选项 */
-const categoryOptions = computed(() => dictStore.namesFor('categories'))
+// 口味筛选项（含“全部”）
 const flavorChoices = computed(() => ['全部', ...dictStore.namesFor('flavors')])
-const typeChoices = computed(() => ['全部', ...dictStore.namesFor('dishTypes')])
-const ingredientOptions = computed(() => dictStore.namesFor('ingredients'))
+// 场景可选项
 const sceneOptions = computed(() => dictStore.namesFor('scenes'))
 
-/* 从 store 里取出数据/条件，方便在模板里直接用 */
 const { dishes, loading, error } = storeToRefs(dishStore)
-const {
-    keyword,
-    sortBy,
-    flavor,
-    type,
-    difficulty,
-    cats,
-    ingredients,
-    scenes,
-    filteredDishes,
-    hasFilter
-} = storeToRefs(filterStore)
-const { toggleCat, toggleIngredient, toggleScene, resetAll } = filterStore
+const { filters, filteredDishes, hasFilter } = storeToRefs(filterStore)
+const { toggle, resetAll } = filterStore
 
-/* ---------------- 烹饪教学弹窗 ---------------- */
+// 烹饪教学弹窗开关
 const tutorialVisible = ref(false)
+// 当前查看的菜品
 const activeDish = ref(null)
 
+// 打开烹饪教学弹窗
 function openTutorial(dish) {
     activeDish.value = dish
     tutorialVisible.value = true
 }
 
-/* 进入页面时通过 Axios 拉取菜品；store 内有缓存，切换页面不会重复请求 */
+// 页面初始化时加载数据
 onMounted(() => {
-    /* 每次进入页面都拉取最新菜品，后台审核通过后立即能看到新菜 */
     dishStore.fetchDishes(true)
-    /* 同时刷新动态字典：后台刚审核通过的自定义选项马上出现在筛选里 */
     dictStore.load(true)
 })
 </script>
@@ -64,142 +47,55 @@ onMounted(() => {
     <div class="all-dishes" v-loading="loading" element-loading-text="正在加载菜品数据…"
         element-loading-background="rgba(251, 247, 241, .72)">
         <header class="page-head">
-            <div>
-                <h2 class="page-title">全部餐食</h2>
-                <p class="page-desc">像挑视频一样挑菜：先按分类、口味、菜品类型选一个大类，再用食材、场景和难度叠加限制；点击任意卡片查看烹饪教学。</p>
-            </div>
+            <h2 class="page-title">全部餐食</h2>
+            <p class="page-desc">按口味和场景筛选，或者直接搜索菜名；点击任意卡片查看烹饪教学。</p>
         </header>
 
-        <!-- ================= 筛选区 ================= -->
         <section class="filter-card">
-            <!-- 分类：多选，满足其一 -->
             <div class="filter-row">
-                <div class="filter-label">
-                    分类
-                    <span class="rule">多选 · 满足其一</span>
-                </div>
+                <div class="filter-label">口味<span class="rule">单选</span></div>
                 <div class="filter-options">
-                    <el-check-tag v-for="c in categoryOptions" :key="c" :checked="cats.includes(c)"
-                        @change="toggleCat(c)">
-                        {{ c }}
-                    </el-check-tag>
+                    <el-check-tag v-for="f in flavorChoices" :key="f" :checked="filters.flavor === f"
+                        @change="filters.flavor = f">{{ f }}</el-check-tag>
                 </div>
             </div>
 
-            <!-- 口味：单选 -->
             <div class="filter-row">
-                <div class="filter-label">
-                    口味
-                    <span class="rule">单选</span>
-                </div>
+                <div class="filter-label">场景<span class="rule">多选 · 满足其一</span></div>
                 <div class="filter-options">
-                    <el-check-tag v-for="f in flavorChoices" :key="f" :checked="flavor === f" @change="flavor = f">
-                        {{ f }}
-                    </el-check-tag>
+                    <el-check-tag v-for="item in sceneOptions" :key="item" :checked="filters.scenes.includes(item)"
+                        @change="toggle('scenes', item)">{{ item }}</el-check-tag>
                 </div>
             </div>
 
-            <!-- 菜品类型：单选 -->
-            <div class="filter-row">
-                <div class="filter-label">
-                    菜品类型
-                    <span class="rule">单选</span>
-                </div>
-                <div class="filter-options">
-                    <el-check-tag v-for="t in typeChoices" :key="t" :checked="type === t" @change="type = t">
-                        {{ t }}
-                    </el-check-tag>
-                </div>
-            </div>
-
-            <!-- 食材：多选，条件叠加 -->
-            <div class="filter-row">
-                <div class="filter-label">
-                    食材
-                    <span class="rule">多选 · 需同时包含</span>
-                </div>
-                <div class="filter-options">
-                    <el-check-tag v-for="item in ingredientOptions" :key="item"
-                        :checked="ingredients.includes(item)" @change="toggleIngredient(item)">
-                        {{ item }}
-                    </el-check-tag>
-                </div>
-            </div>
-
-            <!-- 场景：多选，满足其一 -->
-            <div class="filter-row">
-                <div class="filter-label">
-                    场景
-                    <span class="rule">多选 · 满足其一</span>
-                </div>
-                <div class="filter-options">
-                    <el-check-tag v-for="item in sceneOptions" :key="item" :checked="scenes.includes(item)"
-                        @change="toggleScene(item)">
-                        {{ item }}
-                    </el-check-tag>
-                </div>
-            </div>
-
-            <!-- 难度：单选 -->
-            <div class="filter-row">
-                <div class="filter-label">
-                    难度
-                    <span class="rule">单选</span>
-                </div>
-                <div class="filter-options">
-                    <el-check-tag v-for="d in difficultyChoices" :key="d" :checked="difficulty === d"
-                        @change="difficulty = d">
-                        {{ d }}
-                    </el-check-tag>
-                </div>
-            </div>
-
-            <!-- 搜索 + 排序 -->
             <div class="filter-row filter-row--tools">
-                <div class="filter-label">
-                    搜索
-                    <span class="rule">菜名 / 标签 / 食材</span>
-                </div>
+                <div class="filter-label">搜索<span class="rule">菜名 / 口味 / 场景 / 食材</span></div>
                 <div class="filter-options">
-                    <el-input v-model="keyword" class="keyword-input" placeholder="比如：番茄、高蛋白、鸡肉" clearable />
-                    <el-select v-model="sortBy" class="sort-select">
-                        <el-option v-for="s in sortOptions" :key="s.value" :label="s.label" :value="s.value" />
-                    </el-select>
+                    <el-input v-model="filters.keyword" class="keyword-input" placeholder="比如：番茄、清淡、早餐、鸡肉" clearable />
                 </div>
             </div>
         </section>
 
-        <!-- 数据加载失败时的提示 + 重试 -->
         <div v-if="error" class="load-error">
             <span>{{ error }}</span>
             <el-button type="primary" round @click="dishStore.fetchDishes(true)">重新加载</el-button>
         </div>
 
-        <!-- ================= 结果统计 + 已选条件 ================= -->
         <div v-if="!error" class="result-bar">
             <div class="result-count">
                 共找到 <b>{{ filteredDishes.length }}</b> 道菜
                 <span v-if="filteredDishes.length !== dishes.length" class="result-all">/ 共 {{ dishes.length }} 道</span>
             </div>
-
             <div v-if="hasFilter" class="result-active">
-                <el-tag v-if="flavor !== '全部'" closable effect="plain" @close="flavor = '全部'">口味：{{ flavor }}</el-tag>
-                <el-tag v-if="type !== '全部'" closable effect="plain" @close="type = '全部'">菜品类型：{{ type }}</el-tag>
-                <el-tag v-for="item in cats" :key="'c-' + item" closable effect="plain"
-                    @close="toggleCat(item)">分类：{{ item }}</el-tag>
-                <el-tag v-for="item in ingredients" :key="'i-' + item" closable effect="plain"
-                    @close="toggleIngredient(item)">食材：{{ item }}</el-tag>
-                <el-tag v-for="item in scenes" :key="'s-' + item" closable effect="plain"
-                    @close="toggleScene(item)">场景：{{ item }}</el-tag>
-                <el-tag v-if="difficulty !== '全部'" closable effect="plain"
-                    @close="difficulty = '全部'">难度：{{ difficulty }}</el-tag>
-                <el-tag v-if="keyword.trim()" closable effect="plain"
-                    @close="keyword = ''">关键词：{{ keyword.trim() }}</el-tag>
+                <el-tag v-if="filters.flavor !== '全部'" closable effect="plain" @close="filters.flavor = '全部'">口味：{{ filters.flavor }}</el-tag>
+                <el-tag v-for="item in filters.scenes" :key="'s-' + item" closable effect="plain"
+                    @close="toggle('scenes', item)">场景：{{ item }}</el-tag>
+                <el-tag v-if="filters.keyword.trim()" closable effect="plain"
+                    @close="filters.keyword = ''">关键词：{{ filters.keyword.trim() }}</el-tag>
                 <el-button link type="primary" @click="resetAll">清空筛选</el-button>
             </div>
         </div>
 
-        <!-- ================= 菜品网格 ================= -->
         <div v-if="!error && filteredDishes.length" class="dish-grid">
             <DishCard v-for="d in filteredDishes" :key="d.name" :dish="d" clickable @click="openTutorial(d)" />
         </div>
@@ -208,7 +104,6 @@ onMounted(() => {
             <el-button type="primary" round @click="resetAll">清空筛选</el-button>
         </el-empty>
 
-        <!-- 烹饪教学弹窗 -->
         <DishTutorial v-model="tutorialVisible" :dish="activeDish" />
     </div>
 </template>
@@ -224,7 +119,6 @@ onMounted(() => {
     margin: 4px 4px 16px;
 }
 
-/* ---------- 筛选卡片：沿用首页面板的奶油色 + 圆角 ---------- */
 .filter-card {
     padding: 6px 26px;
     background: #FBF7F1;
@@ -254,7 +148,6 @@ onMounted(() => {
     white-space: nowrap;
 }
 
-/* 规则说明：单选 / 多选 · 需同时包含 … */
 .rule {
     display: block;
     margin-top: 3px;
@@ -272,7 +165,6 @@ onMounted(() => {
     min-height: 36px;
 }
 
-/* el-check-tag 当成“筛选胶囊”用：未选 = 奶油底描边，选中 = 墨黑底白字 */
 .filter-options :deep(.el-check-tag) {
     padding: 7px 16px;
     border: 1.5px solid #EADFD0;
@@ -299,16 +191,10 @@ onMounted(() => {
     font-weight: 600;
 }
 
-/* 搜索框 / 排序下拉 */
 .keyword-input {
     width: 300px;
 }
 
-.sort-select {
-    width: 190px;
-}
-
-/* ---------- 结果统计 + 已选条件 ---------- */
 .result-bar {
     display: flex;
     flex-wrap: wrap;
@@ -341,7 +227,6 @@ onMounted(() => {
     gap: 8px;
 }
 
-/* ---------- 菜品网格：和首页保持 4 / 2 / 1 列 ---------- */
 .dish-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -383,8 +268,7 @@ onMounted(() => {
         margin-top: 0;
     }
 
-    .keyword-input,
-    .sort-select {
+    .keyword-input {
         width: 100%;
     }
 

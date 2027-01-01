@@ -1,7 +1,10 @@
 <script setup>
-/* 左侧导航：el-menu 开启 router 模式，index 就是路由路径 */
+// [文件说明] 后台左侧导航菜单
+
+
 import { useRoute } from 'vue-router'
 
+// 路由相关实例
 const route = useRoute()
 </script>
 
@@ -33,10 +36,6 @@ const route = useRoute()
             <el-menu-item index="/home/app-users">
                 <el-icon><User /></el-icon>
                 <span>前台用户</span>
-            </el-menu-item>
-            <el-menu-item index="/home/settings">
-                <el-icon><Setting /></el-icon>
-                <span>系统设置</span>
             </el-menu-item>
         </el-menu>
 
@@ -84,7 +83,6 @@ const route = useRoute()
     letter-spacing: .03em;
 }
 
-/* 当前选中：半透明琥珀底 + 左侧亮条 */
 .aside-menu :deep(.el-menu-item.is-active) {
     background: rgba(245, 165, 36, .10);
     box-shadow: inset 2px 0 0 var(--el-color-primary);

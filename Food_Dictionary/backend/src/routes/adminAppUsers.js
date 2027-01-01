@@ -1,12 +1,15 @@
+// [文件说明] 后台前台用户管理接口
 import { Router } from 'express'
 import { query, queryOne, withTransaction } from '../config/db.js'
 import { ApiError, asyncHandler, escapeLike, ok, paginationFromQuery, toBool } from '../utils/http.js'
-import { requireAdmin, requireAdminWriter } from '../middleware/auth.js'
+import { requireAdmin } from '../middleware/auth.js'
 import { integer } from '../utils/validate.js'
 import { toPublicUser } from '../utils/mappers.js'
 
+// 创建路由实例
 const router = Router()
 
+// 把前台用户行转为后台显示对象
 function mapAppUserAdmin(row) {
   const user = toPublicUser(row)
   return {
@@ -16,6 +19,7 @@ function mapAppUserAdmin(row) {
   }
 }
 
+// 接口路由：GET /
 router.get(
   '/',
   requireAdmin,
@@ -53,6 +57,7 @@ router.get(
   })
 )
 
+// 接口路由：GET /:id
 router.get(
   '/:id',
   requireAdmin,
@@ -66,7 +71,7 @@ router.get(
     )
     if (!row) throw new ApiError(404, '前台用户不存在')
     const recipes = await query(
-      `SELECT id, name, status, submitted_at, reviewed_at, reject_reason, approved_dish_id
+      `SELECT id, name, status, created_at AS submitted_at, reviewed_at, reject_reason, approved_dish_id
        FROM recipe_submission WHERE submitter_user_id = ?
        ORDER BY submitted_at DESC, id DESC`,
       [id]
@@ -91,9 +96,10 @@ router.get(
   })
 )
 
+// 接口路由：PATCH /:id/status
 router.patch(
   '/:id/status',
-  requireAdminWriter,
+  requireAdmin,
   asyncHandler(async (req, res) => {
     const id = integer(req.params.id, '用户编号', { min: 1 })
     const row = await queryOne('SELECT * FROM app_user WHERE id = ? LIMIT 1', [id])
@@ -111,10 +117,10 @@ router.patch(
   })
 )
 
-/* 删除前台用户：先删除该用户的投稿记录（审核通过的菜品保留），再删除用户本身 */
+// 接口路由：DELETE /:id
 router.delete(
   '/:id',
-  requireAdminWriter,
+  requireAdmin,
   asyncHandler(async (req, res) => {
     const id = integer(req.params.id, '用户编号', { min: 1 })
     const user = await queryOne('SELECT id, username FROM app_user WHERE id = ? LIMIT 1', [id])

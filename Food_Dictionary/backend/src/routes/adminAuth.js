@@ -1,3 +1,4 @@
+// [文件说明] 后台登录、当前管理员与退出接口
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import { query, queryOne } from '../config/db.js'
@@ -5,8 +6,10 @@ import { ApiError, asyncHandler, ok } from '../utils/http.js'
 import { requireAdmin, signAdminToken } from '../middleware/auth.js'
 import { toAdmin } from '../utils/mappers.js'
 
+// 创建路由实例
 const router = Router()
 
+// 接口路由：POST /login
 router.post(
   '/login',
   asyncHandler(async (req, res) => {
@@ -31,12 +34,14 @@ router.post(
   })
 )
 
+// 接口路由：GET /me
 router.get(
   '/me',
   requireAdmin,
   asyncHandler(async (req, res) => ok(res, { admin: toAdmin(req.admin) }))
 )
 
+// 接口路由：POST /logout
 router.post(
   '/logout',
   requireAdmin,

@@ -1,6 +1,8 @@
+// [文件说明] 后台 Axios 实例：Token 注入、错误提示和 401 跳登录
 import axios from 'axios'
-import { API_BASE } from './url.js'
+import { API_BASE } from './index.js'
 
+// 创建 Axios 实例
 const request = axios.create({
     baseURL: API_BASE,
     timeout: 15000

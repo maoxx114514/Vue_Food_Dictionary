@@ -1,31 +1,33 @@
+// [文件说明] 我的食谱 Pinia 状态
 import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
-import { recipeApi } from '../api/recipe.js'
-import { normalizeSubmission } from '../utils/normalize.js'
+import { recipeApi } from '../api/index.js'
+import { normalizeSubmission } from '../utils/index.js'
 import { useUserStore } from './user.js'
 
-/* ===================================================================
-   用户上传的食谱（Pinia + 后端 /api/recipes/*）
-   - 状态：pending 待审核 / approved 已通过 / rejected 已驳回（带 rejectReason）
-   - 新上传 / 修改后重新提交 → 等待后台管理员审核
-   - 审核通过后，后端会把食谱写入菜品库，前台「全部餐食」中可见
-   =================================================================== */
+// 食谱状态文字映射
 const STATUS_LABELS = {
     pending: '待审核',
     approved: '已通过',
     rejected: '已驳回'
 }
 
+// 把审核状态转为中文
 export function recipeStatusLabel(status) {
     return STATUS_LABELS[status] || '待审核'
 }
 
 export const useRecipeStore = defineStore('recipe', () => {
+    // 用户状态实例
     const user = useUserStore()
+    // 我的食谱列表
     const recipes = ref([])
+    // 加载状态
     const loading = ref(false)
+    // 是否已加载完成
     const loaded = ref(false)
 
+    // 加载当前页列表数据
     async function load(force = false) {
         if (!user.token) {
             recipes.value = []
@@ -40,13 +42,14 @@ export const useRecipeStore = defineStore('recipe', () => {
             const list = Array.isArray(res) ? res : res?.items || []
             recipes.value = list.map(normalizeSubmission).filter(Boolean)
         } catch {
-            /* 加载失败时保留当前列表，页面可展示空状态 */
+
         } finally {
             loading.value = false
             loaded.value = true
         }
     }
 
+    // 提交新食谱并加入列表
     async function addRecipe(payload) {
         const res = await recipeApi.create(payload)
         const recipe = normalizeSubmission(res)
@@ -54,6 +57,7 @@ export const useRecipeStore = defineStore('recipe', () => {
         return recipe
     }
 
+    // 更新食谱并同步列表
     async function updateRecipe(id, payload) {
         const res = await recipeApi.update(id, payload)
         const updated = normalizeSubmission(res)
@@ -64,12 +68,14 @@ export const useRecipeStore = defineStore('recipe', () => {
         return updated
     }
 
+    // 删除食谱
     async function removeRecipe(id) {
         await recipeApi.remove(id)
         recipes.value = recipes.value.filter((r) => r.id !== id)
         return true
     }
 
+    // 按编号获取食谱（没有则请求详情）
     async function getRecipeById(id) {
         if (!id) return null
         let found = recipes.value.find((r) => String(r.id) === String(id))
@@ -84,6 +90,7 @@ export const useRecipeStore = defineStore('recipe', () => {
         }
     }
 
+    // 监听状态变化并刷新数据
     watch(
         () => user.token,
         () => {

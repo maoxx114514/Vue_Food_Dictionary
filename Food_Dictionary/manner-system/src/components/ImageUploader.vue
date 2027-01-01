@@ -1,182 +1,106 @@
 <script setup>
-/* ===================================================================
-   ImageUploader.vue —— 菜品图片上传
-   - 先在浏览器里压缩成 webp 展示图，再通过 multipart/form-data 上传到后端
-   - v-model 绑定后端返回的图片相对路径（如 /uploads/...）
-   - 留空则前台使用所选图标占位
-   =================================================================== */
-import { computed, ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { readImageFile } from '../utils/image.js'
-import { uploadImage } from '../api/index.js'
-import { assetUrl } from '../utils/url.js'
-import EmojiIcon from './EmojiIcon.vue'
+// [文件说明] 后台图片上传组件
 
+// 通用图片上传组件：选择本地图片 → 调后台上传接口 → 回填图片地址
+import { ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { uploadAdminImage } from '../api/index.js'
+import { assetUrl } from '../utils/index.js'
+
+// 组件属性
 const props = defineProps({
-    modelValue: { type: String, default: '' },
-    maxFileMb: { type: Number, default: 10 }
+    modelValue: { type: String, default: '' }
 })
+// 组件事件
 const emit = defineEmits(['update:modelValue'])
 
-const fileInput = ref()
-const reading = ref(false)
-const previewSrc = computed(() => assetUrl(props.modelValue))
+// 图片上传中状态
+const uploading = ref(false)
+// 隐藏的文件选择框引用
+const inputRef = ref(null)
 
-function dataUrlToFile(dataUrl, filename = 'image.webp') {
-    const [meta, base64] = dataUrl.split(',')
-    const mime = /data:(.*?);base64/.exec(meta)?.[1] || 'image/webp'
-    const binary = atob(base64)
-    const bytes = new Uint8Array(binary.length)
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-    return new File([bytes], filename, { type: mime })
+// 触发文件选择
+function choose() {
+    inputRef.value?.click()
 }
 
-async function onFileChange(event) {
+// 前端先做简单校验，后端还会再校验一次
+// 校验并上传选中的图片
+function onFileChange(event) {
     const file = event.target.files?.[0]
-    // 清空 input，保证同一张图片也能再次选择触发 change
     event.target.value = ''
     if (!file) return
+    const allowTypes = ['image/jpeg', 'image/png', 'image/webp']
+    if (!allowTypes.includes(file.type)) {
+        ElMessage.warning('只支持 jpg / jpeg / png / webp 格式的图片')
+        return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+        ElMessage.warning('图片大小不能超过 5MB')
+        return
+    }
+    doUpload(file)
+}
 
-    reading.value = true
+// 上传原图，不做压缩
+// 发送上传请求并更新图片地址
+async function doUpload(file) {
+    uploading.value = true
     try {
-        const { dataUrl } = await readImageFile(file, { maxFileMb: props.maxFileMb })
-        const compressed = dataUrlToFile(dataUrl, 'upload.webp')
-        const res = await uploadImage(compressed)
-        emit('update:modelValue', res?.url || res?.image || '')
-        ElMessage.success('图片已上传（已自动压缩）')
+        const res = await uploadAdminImage(file)
+        emit('update:modelValue', res.url || '')
+        ElMessage.success('图片上传成功')
     } catch (err) {
-        ElMessage.warning(err?.message || '图片处理失败，请重试')
+        ElMessage.error(err.message || '图片上传失败')
     } finally {
-        reading.value = false
+        uploading.value = false
     }
 }
 
-function openPicker() {
-    if (reading.value) return
-    fileInput.value?.click()
-}
-
-function removeImage() {
+// 确认后删除当前项
+function remove() {
     emit('update:modelValue', '')
 }
 </script>
 
 <template>
-    <div class="image-uploader">
-        <div class="uploader-preview" :class="{ 'has-image': !!modelValue }">
-            <img v-if="modelValue" :src="previewSrc" alt="菜品图片预览" />
-            <div v-else class="uploader-empty">
-                <EmojiIcon class="uploader-empty-icon" name="🖼️" :size="30" />
-                <span>还没有添加图片</span>
-            </div>
+    <div class="uploader">
+        <!-- 已上传时显示预览 -->
+        <img v-if="modelValue" :src="assetUrl(modelValue)" class="preview" alt="菜品图片" />
+        <div class="btns">
+            <el-button :loading="uploading" @click="choose">{{ modelValue ? '更换图片' : '选择图片' }}</el-button>
+            <el-button v-if="modelValue" link type="danger" @click="remove">移除图片</el-button>
         </div>
-
-        <div class="uploader-side">
-            <div class="uploader-actions">
-                <input ref="fileInput" class="file-hidden" type="file"
-                    accept="image/jpeg,image/png,image/webp" @change="onFileChange" />
-                <el-button type="primary" round :loading="reading" @click="openPicker">
-                    {{ modelValue ? '更换图片' : '添加图片' }}
-                </el-button>
-                <el-button v-if="modelValue" round plain :disabled="reading" @click="removeImage">
-                    移除图片
-                </el-button>
-            </div>
-            <p class="uploader-hint">
-                支持 jpg / png / webp，单张不超过 {{ maxFileMb }}MB；会自动压缩后上传到服务器，
-                留空则前台显示所选图标。
-            </p>
-        </div>
+        <span class="hint">支持 jpg / png / webp，单张不超过 5MB；不上传时显示图标</span>
+        <input ref="inputRef" class="file" type="file" accept="image/jpeg,image/png,image/webp" @change="onFileChange" />
     </div>
 </template>
 
 <style scoped>
-.image-uploader {
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-    width: 100%;
-}
-
-.uploader-preview {
-    flex: 0 0 200px;
-    width: 200px;
-    height: 120px;
-    border-radius: 12px;
-    overflow: hidden;
-    border: 1px dashed var(--el-border-color);
-    background: var(--el-fill-color-light);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.uploader-preview.has-image {
-    border-style: solid;
-    border-color: var(--el-border-color-light);
-}
-
-.uploader-preview img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-
-.uploader-empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    font-size: 12.5px;
-    color: var(--el-text-color-secondary);
-}
-
-.uploader-empty-icon {
-    display: block;
-}
-
-.uploader-side {
-    flex: 1;
-    min-width: 0;
-    padding-top: 4px;
-}
-
-.uploader-actions {
+.uploader {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
 }
-
-.uploader-actions :deep(.el-button + .el-button) {
-    margin-left: 0;
+.preview {
+    width: 96px;
+    height: 72px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid #555;
 }
-
-.uploader-hint {
-    margin: 10px 0 0;
+.btns {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.hint {
+    width: 100%;
     font-size: 12px;
-    line-height: 1.7;
-    color: var(--el-text-color-secondary);
+    color: #999;
 }
-
-.file-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    opacity: 0;
-    pointer-events: none;
-}
-
-@media (max-width: 520px) {
-    .image-uploader {
-        gap: 10px;
-    }
-
-    .uploader-preview {
-        flex-basis: 150px;
-        width: 150px;
-        height: 96px;
-    }
+.file {
+    display: none;
 }
 </style>

@@ -1,80 +1,58 @@
+// [文件说明] 图片上传中间件：multer 存盘，限 jpg/png/webp 与 5MB
+import multer from 'multer'
 import fs from 'node:fs'
 import path from 'node:path'
-import crypto from 'node:crypto'
-import multer from 'multer'
-import { env, uploadDir } from '../config/env.js'
-import { queryOne } from '../config/db.js'
+import { rootDir } from '../config/env.js'
 import { ApiError } from '../utils/http.js'
 
-const MIME_EXT = {
-  'image/jpeg': '.jpg',
-  'image/png': '.png',
-  'image/webp': '.webp'
-}
+// 只允许这三种常见图片格式，单张最大 5MB
+// 单张图片大小上限（5MB）
+const MAX_SIZE = 5 * 1024 * 1024
+// 允许的图片 MIME 类型
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+// 允许的图片扩展名
+const ALLOWED_EXT = ['.jpg', '.jpeg', '.png', '.webp']
 
+// 按月保存到 backend/uploads/YYYYMM/，随机文件名防止重名
+// 图片保存路径和文件名生成规则
 const storage = multer.diskStorage({
   destination(req, file, cb) {
     const now = new Date()
     const month = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`
-    const dir = path.join(uploadDir, month)
-    fs.mkdir(dir, { recursive: true }, (err) => cb(err || null, dir))
+    const dir = path.join(rootDir, 'uploads', month)
+    fs.mkdirSync(dir, { recursive: true })
+    req.uploadMonth = month
+    cb(null, dir)
   },
   filename(req, file, cb) {
-    const ext = MIME_EXT[file.mimetype] || path.extname(file.originalname || '').toLowerCase() || '.img'
-    cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`)
+    const ext = path.extname(file.originalname).toLowerCase()
+    const random = Math.random().toString(36).slice(2, 10)
+    cb(null, `${Date.now()}_${random}${ext}`)
   }
 })
 
-/* 图片大小上限来自系统设置 uploadLimit（MB），读取失败时回退 .env 的 UPLOAD_MAX_MB */
-async function getUploadLimitMb() {
-  try {
-    const row = await queryOne("SELECT setting_value FROM sys_setting WHERE setting_key = 'uploadLimit' LIMIT 1")
-    const n = Number(row?.setting_value)
-    if (Number.isFinite(n) && n >= 1) return Math.min(50, Math.round(n))
-  } catch {
-    /* 忽略，使用环境变量兜底 */
-  }
-  return env.uploadMaxMb
-}
-
-function buildUploader(maxMb) {
-  return multer({
-    storage,
-    limits: {
-      fileSize: maxMb * 1024 * 1024,
-      files: 1
-    },
-    fileFilter(req, file, cb) {
-      if (!MIME_EXT[file.mimetype]) {
-        return cb(new ApiError(400, '只支持 jpg / png / webp 格式的图片'))
-      }
-      cb(null, true)
+// multer 上传实例（限制类型和大小）
+const upload = multer({
+  storage,
+  limits: { fileSize: MAX_SIZE },
+  fileFilter(req, file, cb) {
+    const ext = path.extname(file.originalname).toLowerCase()
+    if (!ALLOWED_TYPES.includes(file.mimetype) || !ALLOWED_EXT.includes(ext)) {
+      return cb(new ApiError(400, '只支持 jpg / jpeg / png / webp 格式的图片'))
     }
-  })
-}
-
-/* 中间件：按当前系统设置动态限制图片大小 */
-export async function uploadSingleImage(req, res, next) {
-  let maxMb = env.uploadMaxMb
-  try {
-    maxMb = await getUploadLimitMb()
-  } catch {
-    /* 忽略 */
+    cb(null, true)
   }
-  buildUploader(maxMb).single('file')(req, res, (err) => {
-    if (err) {
-      if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
-        return next(new ApiError(400, `图片大小不能超过 ${maxMb} MB，请压缩后再上传`))
-      }
-      return next(err)
-    }
-    req.uploadLimitMb = maxMb
-    return next()
-  })
-}
+})
 
-export function uploadFileUrl(file) {
-  if (!file) return ''
-  const relative = path.relative(uploadDir, file.path).split(path.sep).join('/')
-  return `/uploads/${relative}`
+// 统一把 multer 的错误转成前端能直接显示的提示
+// 保存上传文件并返回图片地址
+export function uploadImage(req, res, next) {
+  upload.single('file')(req, res, (err) => {
+    if (!err) return next()
+    if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+      return next(new ApiError(400, '图片大小不能超过 5MB'))
+    }
+    if (err instanceof multer.MulterError) return next(new ApiError(400, '图片上传失败，请重试'))
+    next(err)
+  })
 }

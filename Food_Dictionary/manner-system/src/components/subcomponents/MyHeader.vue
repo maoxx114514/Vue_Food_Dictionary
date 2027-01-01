@@ -1,35 +1,41 @@
 <script setup>
-/* 顶部栏：品牌 + 当前页面名 + 系统状态 + 当前账号 / 退出登录 */
+// [文件说明] 后台顶部栏：标题、管理员信息和退出
+
+
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { adminLogout, adminMe } from '../../api/index.js'
-import { clearLogin, getCurrentAdmin, setCurrentAdmin } from '../../utils/adminAuth.js'
+import { clearLogin, getCurrentAdmin, setCurrentAdmin } from '../../utils/index.js'
 
+// 路由相关实例
 const route = useRoute()
+// 路由实例
 const router = useRouter()
 
-// 路由表里每个子页面都配了 meta.title，这里显示当前页面的名字
+// 当前页面对应的标题
 const pageTitle = computed(() => route.meta.title || '')
 
+// 当前登录管理员
 const admin = ref(getCurrentAdmin())
+// 当前管理员显示名称
 const adminName = computed(() => admin.value?.displayName || admin.value?.username || 'admin')
 
+// 页面初始化时加载数据
 onMounted(async () => {
     try {
         const data = await adminMe()
         admin.value = data.admin
         setCurrentAdmin(data.admin)
     } catch {
-        // 401 时 request 拦截器会清理登录态并跳回登录页
     }
 })
 
+// 退出登录
 async function onLogout() {
     try {
         await adminLogout()
     } catch {
-        // 即使后端调用失败也清理本地登录态
     }
     clearLogin()
     ElMessage.success('已退出登录')

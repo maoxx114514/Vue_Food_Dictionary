@@ -1,40 +1,44 @@
 <script setup>
-/* ===================================================================
-   Register.vue —— 注册页
-   1) 账号（username，用于登录）、昵称（nickname，显示在页面上）、密码、确认密码、密保问题、密保答案（都必填）
-   2) 校验交给 Pinia 的 user store（register），成功后账号写入后端 app_user 表（接口 POST /api/auth/register）
-   3) 注册成功跳回登录页，并把账号带过去方便直接登录
-   =================================================================== */
+// [文件说明] 前台注册页
+
+
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '../stores/user.js'
-import { useSettingsStore } from '../stores/settings.js'
 import { SECURITY_QUESTIONS } from '../data/securityQuestions.js'
 
+// 路由实例
 const router = useRouter()
+// 用户状态实例
 const user = useUserStore()
-const settings = useSettingsStore()
+// 提交中状态
 const submitting = ref(false)
 
-// 账号用于登录（username），昵称用于页面显示（nickname）
+// 账号输入
 const username = ref('')
+// 昵称输入
 const nickname = ref('')
+// 密码输入
 const password = ref('')
+// 确认密码
 const confirmPassword = ref('')
+// 密保问题
 const question = ref('')
+// 密保答案
 const answer = ref('')
+// 错误提示信息
 const errorMsg = ref('')
 
-// 用户一改任何一项，就把上一次的错误提示清掉
+// 监听状态变化并刷新数据
 watch([username, nickname, password, confirmPassword, question, answer], () => {
     errorMsg.value = ''
 })
 
+// 校验并提交注册
 async function onRegister() {
     if (submitting.value) return
     errorMsg.value = ''
-    // 账号：2~16 位中文/字母/数字/下划线
     if (!username.value) {
         errorMsg.value = '请输入账号'
         return
@@ -48,7 +52,6 @@ async function onRegister() {
         errorMsg.value = '账号只能包含中文、字母、数字和下划线'
         return
     }
-    // 昵称：1~12 个字
     if (!nickname.value) {
         errorMsg.value = '请输入昵称'
         return
@@ -57,7 +60,6 @@ async function onRegister() {
         errorMsg.value = '昵称最多 12 个字'
         return
     }
-    // 密码只限制最小长度 6 位（不限制最大长度）
     if (password.value.length < 6) {
         errorMsg.value = '密码太短了，至少需要 6 位'
         return
@@ -87,6 +89,7 @@ async function onRegister() {
     }
 }
 
+// 跳转到登录页
 function goLogin() {
     router.push('/login')
 }
@@ -97,7 +100,7 @@ function goLogin() {
         <el-card class="auth-card" shadow="always">
             <div class="auth-brand">
                 <span class="logo-mark"></span>
-                <span>{{ settings.siteName || '一日食光' }}</span>
+                <span>一日食光</span>
             </div>
 
             <h1 class="auth-title">创建账号</h1>

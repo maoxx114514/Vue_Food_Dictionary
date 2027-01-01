@@ -1,9 +1,12 @@
+// [文件说明] 点赞、收藏与浏览记录业务
 import { query, queryOne } from '../config/db.js'
 import { ApiError } from '../utils/http.js'
 import { getDishesByIds } from './dishService.js'
 
+// 每人保留的浏览记录上限
 const HISTORY_LIMIT = 10
 
+// 校验菜品存在且已上架
 async function assertOnShelfDish(dishId) {
   const id = Number(dishId)
   if (!Number.isInteger(id) || id <= 0) throw new ApiError(400, '菜品编号不正确')
@@ -12,6 +15,7 @@ async function assertOnShelfDish(dishId) {
   return id
 }
 
+// 查询我的点赞、收藏和浏览记录
 export async function listMyInteractions(userId) {
   const [likeRows, favRows, historyRows] = await Promise.all([
     query('SELECT dish_id FROM user_like WHERE user_id = ? ORDER BY created_at DESC, dish_id DESC', [userId]),
@@ -41,6 +45,7 @@ export async function listMyInteractions(userId) {
   return { likes, favorites, history }
 }
 
+// 切换菜品点赞状态
 export async function toggleLike(userId, dishId) {
   const id = await assertOnShelfDish(dishId)
   const existing = await queryOne('SELECT user_id FROM user_like WHERE user_id = ? AND dish_id = ? LIMIT 1', [
@@ -55,6 +60,7 @@ export async function toggleLike(userId, dishId) {
   return { dishId: id, liked: true, message: '已点赞' }
 }
 
+// 切换菜品收藏状态
 export async function toggleFavorite(userId, dishId) {
   const id = await assertOnShelfDish(dishId)
   const existing = await queryOne('SELECT user_id FROM user_favorite WHERE user_id = ? AND dish_id = ? LIMIT 1', [
@@ -69,6 +75,7 @@ export async function toggleFavorite(userId, dishId) {
   return { dishId: id, favorited: true, message: '已收藏' }
 }
 
+// 记录一次浏览并裁剪到上限
 export async function recordHistory(userId, dishId) {
   const id = await assertOnShelfDish(dishId)
   await query(
@@ -93,6 +100,7 @@ export async function recordHistory(userId, dishId) {
   return { dishId: id, recorded: true }
 }
 
+// 清空我的浏览记录
 export async function clearHistory(userId) {
   await query('DELETE FROM user_browse_history WHERE user_id = ?', [userId])
   return { cleared: true }

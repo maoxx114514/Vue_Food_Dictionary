@@ -1,121 +1,86 @@
+// [文件说明] 数据库行转换为接口对象/JSON 字段的工具
 import { dbToDimension } from './dictionary.js'
 
-export function safeJsonParse(value, fallback) {
+// 安全解析 JSON 字段
+export function safeJsonParse(value, fallback = []) {
   if (value == null) return fallback
-  if (typeof value === 'object') return value
   try {
-    return JSON.parse(value)
+    const data = typeof value === 'string' ? JSON.parse(value) : value
+    return data ?? fallback
   } catch {
     return fallback
   }
 }
 
+// 前台用户对象转换
 export function toPublicUser(row) {
   if (!row) return null
   return {
     id: row.id,
     username: row.username,
-    nickname: row.nickname || row.username,
-    avatarType: row.avatar_type,
-    avatarValue: row.avatar_value,
-    avatar: row.avatar_value,
-    securityQuestion: row.security_question,
-    status: Boolean(row.status),
-    createdAt: row.created_at,
-    updatedAt: row.updated_at
+    nickname: row.nickname,
+    avatar: row.avatar || '/icons/1f464.svg'
   }
 }
 
+// 管理员对象转换
 export function toAdmin(row) {
   if (!row) return null
   return {
     id: row.id,
     username: row.username,
-    displayName: row.display_name || row.username,
-    role: row.role,
+    displayName: row.display_name,
     status: Boolean(row.status),
     lastLoginAt: row.last_login_at,
     createdAt: row.created_at
   }
 }
 
+// 字典项对象转换
 export function toDictionaryItem(row) {
   if (!row) return null
-  const dimKey = dbToDimension(row.dim)
   return {
     id: row.id,
-    dim: row.dim,
-    dimension: dimKey,
+    dimension: dbToDimension(row.dim),
     name: row.name,
-    status: row.status,
-    sort: row.sort,
     description: row.description || '',
-    slot: row.slot || null,
-    isSeafood: Boolean(row.is_seafood),
-    createdVia: row.created_via,
-    createdByUserId: row.created_by_user_id ?? null,
-    createdBy: row.created_by_name || '',
-    reviewedByAdminId: row.reviewed_by_admin_id ?? null,
-    reviewedBy: row.reviewed_by_name || '',
-    rejectReason: row.reject_reason || '',
-    reviewedAt: row.reviewed_at || null,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at
+    sort: row.sort_no
   }
 }
 
+// 食谱投稿对象转换
 export function toSubmission(row) {
   if (!row) return null
+  // 投稿里的食材按 [{ name, amount }] 保存，统一转成和菜品一致的展示文本
+  const rawMaterials = safeJsonParse(row.materials_json)
+  const materialItems = (Array.isArray(rawMaterials) ? rawMaterials : [])
+    .map((m) => typeof m === 'string'
+      ? { name: m, amount: '' }
+      : { name: String(m?.name ?? ''), amount: String(m?.amount ?? '') })
+    .filter((m) => m.name || m.amount)
   return {
     id: row.id,
+    status: row.status,
+    name: row.name,
+    icon: row.icon || '/icons/1f37d.svg',
+    imageUrl: row.image_url || '',
+    flavorId: row.flavor_id,
+    flavor: row.flavor_name || '',
+    kcal: row.kcal,
+    minutes: row.minutes,
+    scenes: safeJsonParse(row.scenes_json),
+    materials: materialItems.map((m) => `${m.name} ${m.amount}`.trim()).filter(Boolean),
+    materialItems,
+    steps: safeJsonParse(row.steps_json),
+    tips: safeJsonParse(row.tips_json),
+    rejectReason: row.reject_reason || '',
+    reviewedByAdminId: row.reviewed_by_admin_id,
+    approvedDishId: row.approved_dish_id,
     submitterUserId: row.submitter_user_id,
     submitterUsername: row.submitter_username || '',
     submitterNickname: row.submitter_nickname || '',
-    author: row.submitter_username || '',
-    authorName: row.submitter_nickname || '',
-    status: row.status,
-    name: row.name,
-    emoji: row.emoji,
-    image: row.image_url || '',
-    imageUrl: row.image_url || '',
-    flavorId: row.flavor_id ?? null,
-    typeId: row.type_id ?? null,
-    flavor: row.flavor_name || '',
-    type: row.type_name || '',
-    slot: row.type_slot || '',
-    difficulty: row.difficulty,
-    spicy: row.spicy,
-    price: row.price,
-    kcal: row.kcal,
-    minutes: row.minutes,
-    time: row.time_text,
-    badge: row.badge,
-    cats: safeJsonParse(row.cats_json, []),
-    ingredients: safeJsonParse(row.ingredients_json, []),
-    scenes: safeJsonParse(row.scenes_json, []),
-    tags: safeJsonParse(row.tags_json, []),
-    materials: safeJsonParse(row.materials_json, []),
-    steps: safeJsonParse(row.steps_json, []),
-    tips: safeJsonParse(row.tips_json, []),
-    rejectReason: row.reject_reason || '',
-    reviewedByAdminId: row.reviewed_by_admin_id ?? null,
-    reviewedBy: row.reviewed_by_name || '',
-    submittedAt: row.submitted_at,
-    reviewedAt: row.reviewed_at || null,
+    createdAt: row.created_at,
     updatedAt: row.updated_at,
-    approvedDishId: row.approved_dish_id ?? null
-  }
-}
-
-export function toSetting(row) {
-  if (!row) return null
-  return {
-    key: row.setting_key,
-    label: row.label,
-    value: row.setting_value,
-    type: row.value_type,
-    options: safeJsonParse(row.options_json, []),
-    sort: row.sort,
-    updatedAt: row.updated_at
+    reviewedAt: row.reviewed_at
   }
 }

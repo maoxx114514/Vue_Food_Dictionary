@@ -1,26 +1,27 @@
 <script setup>
-/* ===================================================================
-   MyAppUsers.vue —— 前台注册用户管理（MYSQL：app_user / recipe_submission）
-   - 列表 / 关键词 / 状态筛选 / 分页走 GET /api/admin/app-users
-   - 查看详情走 GET /api/admin/app-users/:id（账号信息 + 上传的食谱）
-   - 启用 / 禁用走 PATCH /api/admin/app-users/:id/status
-   - 前台用户由前台「注册」页面创建，后台只查看、启用/禁用
-   =================================================================== */
-import { ref, reactive, computed, watch, onMounted } from 'vue'
+// [文件说明] 后台前台用户管理页
+
+
+import { ref, reactive, watch, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { deleteAppUser, getAppUserDetail, getAppUsers, setAppUserStatus } from '../../api/index.js'
-import { canWrite } from '../../utils/adminAuth.js'
 
-const writable = computed(() => canWrite())
-
+// 列表、分页、搜索与加载状态
 const rows = ref([])
+// 数据总条数
 const total = ref(0)
+// 加载状态
 const loading = ref(false)
+// 搜索关键词
 const keyword = ref('')
+// 状态筛选条件
 const statusFilter = ref('all')
+// 当前页码
 const page = ref(1)
+// 每页条数
 const pageSize = 10
 
+// 加载当前页列表数据
 async function load() {
     loading.value = true
     try {
@@ -47,6 +48,7 @@ async function load() {
 }
 
 let searchTimer
+// 监听状态变化并刷新数据
 watch(keyword, () => {
     clearTimeout(searchTimer)
     searchTimer = setTimeout(() => {
@@ -54,25 +56,24 @@ watch(keyword, () => {
         load()
     }, 300)
 })
+// 监听状态变化并刷新数据
 watch(statusFilter, () => {
     page.value = 1
     load()
 })
 
+// 清空筛选条件
 function resetFilters() {
     if (!keyword.value && statusFilter.value === 'all') return
     keyword.value = ''
     statusFilter.value = 'all'
 }
 
+// 统计用户的食谱提交数量
 const recipeCount = (row) => Number(row.uploadedCount ?? 0)
 
+// 切换用户启用状态
 async function onStatusChange(row) {
-    if (!writable.value) {
-        row.status = !row.status
-        ElMessage.warning('当前账号没有修改用户状态的权限')
-        return
-    }
     const next = Boolean(row.status)
     try {
         const res = await setAppUserStatus(row.id, next)
@@ -84,11 +85,8 @@ async function onStatusChange(row) {
     }
 }
 
+// 删除前台用户
 async function removeUser(row) {
-    if (!writable.value) {
-        ElMessage.warning('当前账号没有删除用户的权限')
-        return
-    }
     try {
         await ElMessageBox.confirm(
             `确定要删除用户「${row.username}」吗？删除后该用户的 ${recipeCount(row)} 条投稿记录、点赞/收藏/浏览记录会一并删除；审核通过的菜品会保留。`,
@@ -113,13 +111,18 @@ async function removeUser(row) {
     }
 }
 
-/* -------------------- 查看详情 -------------------- */
+// 用户详情弹窗开关
 const detailVisible = ref(false)
+// 用户详情加载状态
 const detailLoading = ref(false)
+// 当前查看的用户详情
 const detailUser = ref(null)
+// 该用户的食谱列表
 const detailRecipes = ref([])
+// 该用户的数据统计
 const detailStats = reactive({ total: 0, pending: 0, approved: 0, rejected: 0 })
 
+// 打开用户详情
 async function openDetail(row) {
     detailVisible.value = true
     detailLoading.value = true
@@ -140,15 +143,18 @@ async function openDetail(row) {
     }
 }
 
+// 把审核状态转为中文
 const recipeStatusLabel = (status) => {
     const map = { pending: '待审核', approved: '已通过', rejected: '已驳回' }
     return map[status] || '待审核'
 }
+// 食谱状态标签样式
 const recipeStatusType = (status) => {
     const map = { pending: 'warning', approved: 'success', rejected: 'danger' }
     return map[status] || 'info'
 }
 
+// 页面初始化时加载数据
 onMounted(() => {
     load()
 })
@@ -205,7 +211,7 @@ onMounted(() => {
 
                 <el-table-column label="状态" width="80" align="center">
                     <template #default="{ row }">
-                        <el-switch v-model="row.status" :disabled="!writable" @change="onStatusChange(row)" />
+                        <el-switch v-model="row.status" @change="onStatusChange(row)" />
                     </template>
                 </el-table-column>
 
@@ -224,7 +230,7 @@ onMounted(() => {
                 <el-table-column label="操作" width="120" align="center">
                     <template #default="{ row }">
                         <el-button link type="primary" size="small" @click="openDetail(row)">查看</el-button>
-                        <el-button v-if="writable" link type="danger" size="small" @click="removeUser(row)">删除</el-button>
+                        <el-button link type="danger" size="small" @click="removeUser(row)">删除</el-button>
                     </template>
                 </el-table-column>
             </el-table>

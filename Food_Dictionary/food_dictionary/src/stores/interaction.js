@@ -1,35 +1,40 @@
+// [文件说明] 点赞、收藏、浏览记录 Pinia 状态
 import { ref, computed, watch } from 'vue'
 import { defineStore } from 'pinia'
-import { interactionApi } from '../api/interaction.js'
-import { normalizeDish } from '../utils/normalize.js'
+import { interactionApi } from '../api/index.js'
+import { normalizeDish } from '../utils/index.js'
 import { useUserStore } from './user.js'
 
-/* ===================================================================
-   点赞 / 收藏 / 最近浏览（Pinia + 后端 /api/interactions/*）
-   - 需要登录：登录后由后端按用户维度存储
-   - likes / favorites：菜品对象数组（兼容按 name 或对象判断）
-   - history：[{ name, time, dish }]，最多 10 条，由后端去重排序
-   =================================================================== */
+// 每人保留的浏览记录上限
 const HISTORY_LIMIT = 10
 
+// 取菜品名称
 function nameOf(target) {
     if (!target) return ''
     return typeof target === 'string' ? target : target.name || ''
 }
 
+// 整理接口错误返回结果
 function errorResult(err) {
     return { ok: false, message: err?.message || '操作失败，请稍后重试', needLogin: err?.status === 401 }
 }
 
 export const useInteractionStore = defineStore('interaction', () => {
+    // 用户状态实例
     const user = useUserStore()
+    // 点赞菜品列表
     const likes = ref([])
+    // 收藏菜品列表
     const favorites = ref([])
+    // 浏览记录列表
     const history = ref([])
+    // 加载状态
     const loading = ref(false)
+    // 错误信息
     const error = ref('')
     let loadedForToken = null
 
+    // 按当前用户加载互动数据
     async function loadForUser(force = false) {
         if (loading.value) return
         if (!user.token) {
@@ -68,28 +73,33 @@ export const useInteractionStore = defineStore('interaction', () => {
         }
     }
 
+    // 判断菜品是否已点赞
     function isLiked(target) {
         const name = nameOf(target)
         const id = typeof target === 'object' ? target?.id : null
         return likes.value.some((d) => (id && d.id === id) || d.name === name)
     }
 
+    // 判断菜品是否已收藏
     function isFavorite(target) {
         const name = nameOf(target)
         const id = typeof target === 'object' ? target?.id : null
         return favorites.value.some((d) => (id && d.id === id) || d.name === name)
     }
 
+    // 把菜品加入点赞列表
     function addToLikeList(dish) {
         const normalized = typeof dish === 'object' ? normalizeDish(dish) : null
         if (!normalized) return
         likes.value = [normalized, ...likes.value.filter((d) => d.id !== normalized.id && d.name !== normalized.name)]
     }
 
+    // 从点赞列表移除菜品
     function removeFromLikeList(dish) {
         likes.value = likes.value.filter((d) => (dish?.id ? d.id !== dish.id : d.name !== nameOf(dish)))
     }
 
+    // 切换菜品点赞状态
     async function toggleLike(dish) {
         if (!user.token) return { ok: false, needLogin: true, message: '请先登录' }
         const dishObj = typeof dish === 'object' ? dish : { name: nameOf(dish) }
@@ -106,6 +116,7 @@ export const useInteractionStore = defineStore('interaction', () => {
         }
     }
 
+    // 切换菜品收藏状态
     async function toggleFavorite(dish) {
         if (!user.token) return { ok: false, needLogin: true, message: '请先登录' }
         const dishObj = typeof dish === 'object' ? dish : { name: nameOf(dish) }
@@ -131,7 +142,7 @@ export const useInteractionStore = defineStore('interaction', () => {
         }
     }
 
-    /* 打开教程时记录浏览历史（未登录不记录，失败静默） */
+    // 记录一次浏览历史
     async function addHistory(dish) {
         if (!dish?.id || !user.token) return
         try {
@@ -143,10 +154,11 @@ export const useInteractionStore = defineStore('interaction', () => {
                 ...history.value.filter((item) => item.dish?.id !== normalized.id && item.name !== normalized.name)
             ].slice(0, HISTORY_LIMIT)
         } catch {
-            /* 浏览历史失败不影响看教程 */
+
         }
     }
 
+    // 清空我的浏览记录
     async function clearHistory() {
         if (!user.token) {
             history.value = []
@@ -161,6 +173,7 @@ export const useInteractionStore = defineStore('interaction', () => {
         }
     }
 
+    // 监听状态变化并刷新数据
     watch(
         () => user.token,
         () => {
@@ -169,7 +182,9 @@ export const useInteractionStore = defineStore('interaction', () => {
         { immediate: true }
     )
 
+    // 点赞数量
     const likeCount = computed(() => likes.value.length)
+    // 收藏数量
     const favoriteCount = computed(() => favorites.value.length)
 
     return {

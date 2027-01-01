@@ -1,3 +1,4 @@
+// [文件说明] 前台 Vite 配置：端口 5173 及 /api、/uploads 代理
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
@@ -9,10 +10,8 @@ const proxy = {
     target: 'http://localhost:3000',
     changeOrigin: true
   },
-  '/uploads': {
-    target: 'http://localhost:3000',
-    changeOrigin: true
-  }
+  '/icons': { target: 'http://localhost:3000', changeOrigin: true },
+  '/uploads': { target: 'http://localhost:3000', changeOrigin: true }
 }
 
 export default defineConfig({

@@ -1,5 +1,7 @@
 <script setup>
-/* 根组件：只负责把当前路由页面渲染出来（登录页 / 后台布局 / 后台各页面） */
+// [文件说明] 后台根组件，只显示路由页面
+
+
 import { RouterView } from 'vue-router'
 </script>
 

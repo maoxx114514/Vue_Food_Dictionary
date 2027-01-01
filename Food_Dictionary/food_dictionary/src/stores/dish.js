@@ -1,19 +1,20 @@
+// [文件说明] 菜品列表 Pinia 状态
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
-import { getDishes } from '../api/dish.js'
-import { normalizeDish } from '../utils/normalize.js'
+import { getDishes } from '../api/index.js'
+import { normalizeDish } from '../utils/index.js'
 
-/* ===================================================================
-   菜品数据（Axios → 后端 GET /api/dishes）
-   - 后端返回 { items, total, page, pageSize }
-   - 组件使用 dishStore.dishes / dishMap / loading / error / fetchDishes
-   =================================================================== */
 export const useDishStore = defineStore('dish', () => {
+    // 菜品列表
     const dishes = ref([])
+    // 加载状态
     const loading = ref(false)
+    // 错误信息
     const error = ref('')
+    // 是否已加载完成
     const loaded = ref(false)
 
+    // 获取菜品列表（首次或强制刷新）
     async function fetchDishes(force = false) {
         if (loading.value) return
         if (loaded.value && !force) return
@@ -31,6 +32,7 @@ export const useDishStore = defineStore('dish', () => {
         }
     }
 
+    // 按菜名索引的菜品映射
     const dishMap = computed(() => {
         const map = new Map()
         for (const dish of dishes.value) {
@@ -39,6 +41,7 @@ export const useDishStore = defineStore('dish', () => {
         return map
     })
 
+    // 按编号索引的菜品映射
     const dishById = computed(() => {
         const map = new Map()
         for (const dish of dishes.value) {

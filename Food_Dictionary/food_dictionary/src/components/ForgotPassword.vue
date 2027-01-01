@@ -1,34 +1,42 @@
 <script setup>
-/* ===================================================================
-   ForgotPassword.vue —— 忘记密码 / 通过密保问题找回密码
-   第 1 步：输入登录账号（注册时填写的账号），取出注册时设置的密保问题
-   第 2 步：回答密保问题 + 设置新密码，验证通过后重置密码
-   =================================================================== */
+// [文件说明] 找回密码页：查询密保问题并重置密码
+
+
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '../stores/user.js'
-import { useSettingsStore } from '../stores/settings.js'
 
+// 路由实例
 const router = useRouter()
+// 用户状态实例
 const user = useUserStore()
-const settings = useSettingsStore()
+// 是否正在处理
 const processing = ref(false)
 
+// 找回密码当前步骤
 const step = ref(1)
+// 账号输入
 const username = ref('')
+// 查询到的账号
 const accountName = ref('')
+// 密保问题
 const question = ref('')
+// 密保答案
 const answer = ref('')
+// 新密码
 const newPassword = ref('')
+// 确认密码
 const confirmPassword = ref('')
+// 错误提示信息
 const errorMsg = ref('')
 
-// 用户一改输入，就清掉上一次的错误提示
+// 监听状态变化并刷新数据
 watch([username, answer, newPassword, confirmPassword], () => {
     errorMsg.value = ''
 })
 
+// 校验账号并进入下一步
 async function onNext() {
     if (processing.value) return
     errorMsg.value = ''
@@ -47,6 +55,7 @@ async function onNext() {
     }
 }
 
+// 返回上一步
 function onBack() {
     errorMsg.value = ''
     answer.value = ''
@@ -55,10 +64,10 @@ function onBack() {
     step.value = 1
 }
 
+// 校验密保答案并重置密码
 async function onReset() {
     if (processing.value) return
     errorMsg.value = ''
-    // 密码只限制最小长度 6 位（不限制最大长度）
     if (newPassword.value.length < 6) {
         errorMsg.value = '密码太短了，至少需要 6 位'
         return
@@ -92,7 +101,7 @@ async function onReset() {
         <el-card class="auth-card" shadow="always">
             <div class="auth-brand">
                 <span class="logo-mark"></span>
-                <span>{{ settings.siteName || '一日食光' }}</span>
+                <span>一日食光</span>
             </div>
 
             <h1 class="auth-title">找回密码</h1>
@@ -106,7 +115,6 @@ async function onReset() {
                 <span class="step-item" :class="{ 'is-active': step === 2 }">2. 验证密保并重置</span>
             </div>
 
-            <!-- ============ 第 1 步：输入登录账号 ============ -->
             <el-form v-if="step === 1" class="auth-form" label-position="top">
                 <el-form-item label="账号">
                     <el-input id="forgot-username" v-model.trim="username" size="large" maxlength="32"
@@ -126,7 +134,6 @@ async function onReset() {
                 </div>
             </el-form>
 
-            <!-- ============ 第 2 步：回答密保并设置新密码 ============ -->
             <el-form v-else class="auth-form" label-position="top">
                 <div class="question-box">
                     <p class="question-row"><span class="question-label">账号</span>{{ accountName }}</p>

@@ -1,3 +1,4 @@
+// [文件说明] 前台我的食谱（提交/修改/删除/查询）接口
 import { Router } from 'express'
 import { asyncHandler, ok } from '../utils/http.js'
 import { requireUser } from '../middleware/auth.js'
@@ -10,8 +11,10 @@ import {
   updateMyRecipe
 } from '../services/recipeService.js'
 
+// 创建路由实例
 const router = Router()
 
+// 接口路由：GET /mine
 router.get(
   '/mine',
   requireUser,
@@ -21,6 +24,7 @@ router.get(
   })
 )
 
+// 接口路由：GET /mine/:id
 router.get(
   '/mine/:id',
   requireUser,
@@ -30,6 +34,7 @@ router.get(
   })
 )
 
+// 接口路由：POST /
 router.post(
   '/',
   requireUser,
@@ -39,6 +44,7 @@ router.post(
   })
 )
 
+// 接口路由：PUT /:id
 router.put(
   '/:id',
   requireUser,
@@ -49,6 +55,7 @@ router.put(
   })
 )
 
+// 接口路由：DELETE /:id
 router.delete(
   '/:id',
   requireUser,

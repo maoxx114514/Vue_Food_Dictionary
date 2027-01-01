@@ -1,5 +1,7 @@
+// [文件说明] 请求参数校验与格式化工具
 import { ApiError } from './http.js'
 
+// 校验并返回文本
 export function text(value, label, { min = 1, max = 200, required = true, defaultValue = '' } = {}) {
   if (value == null || value === '') {
     if (!required) return defaultValue
@@ -15,6 +17,7 @@ export function text(value, label, { min = 1, max = 200, required = true, defaul
   return str
 }
 
+// 校验并返回整数
 export function integer(value, label, { min = -Infinity, max = Infinity, required = true, defaultValue } = {}) {
   if (value == null || value === '') {
     if (!required) return defaultValue
@@ -26,6 +29,7 @@ export function integer(value, label, { min = -Infinity, max = Infinity, require
   return n
 }
 
+// 校验并返回金额
 export function money(value, label, { min = 0, max = 999999, required = true, defaultValue = 0 } = {}) {
   if (value == null || value === '') {
     if (!required) return defaultValue
@@ -37,6 +41,7 @@ export function money(value, label, { min = 0, max = 999999, required = true, de
   return Math.round(n * 100) / 100
 }
 
+// 校验取值是否在允许范围
 export function oneOf(value, label, allowed, { required = true, defaultValue } = {}) {
   if (value == null || value === '') {
     if (!required) return defaultValue
@@ -46,6 +51,7 @@ export function oneOf(value, label, allowed, { required = true, defaultValue } =
   return value
 }
 
+// 校验并返回字符串数组
 export function stringArray(value, label, { minItems = 0, maxItems = 100, maxLength = 50 } = {}) {
   if (value == null) value = []
   if (!Array.isArray(value)) throw new ApiError(400, `${label}格式不正确`)
@@ -63,7 +69,7 @@ export function stringArray(value, label, { minItems = 0, maxItems = 100, maxLen
   return out
 }
 
-/* 所需食材：支持 ["鸡胸肉 150g"] 或 [{ name:'鸡胸肉', amount:'150g' }] 两种写法 */
+// 校验并返回食材数组
 export function materialsArray(value, label = '所需食材', { minItems = 1, maxItems = 50 } = {}) {
   if (value == null) value = []
   if (!Array.isArray(value)) throw new ApiError(400, `${label}格式不正确`)
@@ -93,6 +99,7 @@ export function materialsArray(value, label = '所需食材', { minItems = 1, ma
   return out
 }
 
+// 数组去空去重
 export function uniqueStringArray(list) {
   const seen = new Set()
   const out = []
@@ -104,12 +111,14 @@ export function uniqueStringArray(list) {
   return out
 }
 
+// 校验用户名格式
 export function isValidUsername(value) {
   const s = String(value ?? '').trim()
   const len = Array.from(s).length
   return len >= 2 && len <= 16 && /^[A-Za-z0-9_\u4e00-\u9fa5]+$/.test(s)
 }
 
+// 断言用户名格式正确
 export function assertUsername(value) {
   const username = String(value ?? '').trim()
   if (!username) throw new ApiError(400, '请输入用户名')
@@ -121,6 +130,7 @@ export function assertUsername(value) {
   return username
 }
 
+// 断言密码长度正确
 export function assertPassword(value, label = '密码', { required = true } = {}) {
   if (value == null || value === '') {
     if (!required) return ''
@@ -128,11 +138,11 @@ export function assertPassword(value, label = '密码', { required = true } = {}
   }
   const pwd = String(value)
   const len = Array.from(pwd).length
-  // 密码只限制最小长度 6 位，不限制最大长度
   if (len < 6) throw new ApiError(400, `${label}太短了，至少需要 6 位`)
   return pwd
 }
 
+// 规范化密保答案（去空格、转小写）
 export function normalizeAnswer(value) {
   return String(value ?? '').trim().toLowerCase()
 }

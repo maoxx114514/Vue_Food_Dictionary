@@ -1,19 +1,24 @@
+// [文件说明] 读取 .env 配置（端口、数据库、JWT、上传大小限制）
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import dotenv from 'dotenv'
 
+// 当前文件所在目录
 const here = path.dirname(fileURLToPath(import.meta.url))
+// 项目根目录
 const root = path.resolve(here, '../..')
 dotenv.config({ path: path.join(root, '.env') })
 
+// 读取数值型环境变量
 function num(value, fallback) {
   const n = Number(value)
   return Number.isFinite(n) ? n : fallback
 }
 
+// 后端项目根目录
 export const rootDir = root
-export const uploadDir = path.join(root, 'uploads')
 
+// 环境变量配置对象
 export const env = {
   port: num(process.env.PORT, 3000),
   dbHost: process.env.DB_HOST || '127.0.0.1',
@@ -27,6 +32,5 @@ export const env = {
   corsOrigins: String(process.env.CORS_ORIGIN || '')
     .split(',')
     .map((s) => s.trim())
-    .filter(Boolean),
-  uploadMaxMb: num(process.env.UPLOAD_MAX_MB, 10)
+    .filter(Boolean)
 }

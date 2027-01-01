@@ -1,6 +1,7 @@
 <script setup>
-/* 应用根组件：只负责一件事 —— 把当前路由对应的页面渲染出来。
-   登录页和主站之间的切换，用 <Transition> 做了淡入淡出。 */
+// [文件说明] 前台根组件，只显示路由页面
+
+
 import { RouterView } from 'vue-router'
 </script>
 

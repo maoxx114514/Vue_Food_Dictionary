@@ -1,18 +1,16 @@
 <script setup>
-/* ===================================================================
-   Home.vue —— 后台公共布局（完全照参考项目的结构）
-   顶部栏 + 左侧菜单 + 右侧内容区（router-view 渲染各管理页）
-   =================================================================== */
+// [文件说明] 后台主布局：侧栏、顶栏和内容区
+
+
 import MyHeader from './subcomponents/MyHeader.vue'
 import MyAside from './subcomponents/MyAside.vue'
 </script>
 
 <template>
     <div class="home-container">
-        <!-- 顶部栏 -->
+
         <MyHeader />
 
-        <!-- 主体：左侧菜单 + 内容区 -->
         <div class="home-main-box">
             <MyAside />
 
@@ -41,7 +39,6 @@ import MyAside from './subcomponents/MyAside.vue'
     min-height: 0;
 }
 
-/* 内容区：淡淡的方格背景，加强“终端 / 控制台”的感觉 */
 .home-main-body {
     flex: 1;
     min-width: 0;

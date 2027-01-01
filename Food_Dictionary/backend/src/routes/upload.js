@@ -1,29 +1,22 @@
+// [文件说明] 前台与后台图片上传路由
 import { Router } from 'express'
-import { asyncHandler, ok, ApiError } from '../utils/http.js'
-import { requireUploader } from '../middleware/auth.js'
-import { uploadFileUrl, uploadSingleImage } from '../middleware/upload.js'
+import { requireAdmin, requireUser } from '../middleware/auth.js'
+import { uploadImage } from '../middleware/upload.js'
+import { ApiError, asyncHandler, ok } from '../utils/http.js'
 
-const router = Router()
+// 上传成功后，把可直接访问的相对地址返回给前端
+// 创建路由实例
+const handler = asyncHandler(async (req, res) => {
+  if (!req.file) throw new ApiError(400, '请选择要上传的图片')
+  return ok(res, { url: `/uploads/${req.uploadMonth}/${req.file.filename}` }, '图片上传成功')
+})
 
-router.post(
-  '/image',
-  requireUploader,
-  uploadSingleImage,
-  asyncHandler(async (req, res) => {
-    if (!req.file) throw new ApiError(400, '请选择要上传的图片')
-    const url = uploadFileUrl(req.file)
-    return ok(
-      res,
-      {
-        url,
-        filename: req.file.filename,
-        originalName: req.file.originalname,
-        size: req.file.size,
-        mime: req.file.mimetype
-      },
-      '图片上传成功'
-    )
-  })
-)
+// 前台：登录用户上传食谱图片
+// 创建路由实例
+export const userUploadRoutes = Router()
+userUploadRoutes.post('/image', requireUser, uploadImage, handler)
 
-export default router
+// 后台：管理员上传菜品图片
+// 创建路由实例
+export const adminUploadRoutes = Router()
+adminUploadRoutes.post('/image', requireAdmin, uploadImage, handler)

@@ -1,3 +1,4 @@
+// [文件说明] 用户注册、登录、密保、资料和密码业务
 import bcrypt from 'bcryptjs'
 import { query, queryOne } from '../config/db.js'
 import { ApiError } from '../utils/http.js'
@@ -10,13 +11,19 @@ import {
 } from '../utils/validate.js'
 import { signUserToken } from '../middleware/auth.js'
 
+// bcrypt 加密强度
 const BCRYPT_ROUNDS = 10
-const DEFAULT_AVATAR = '👤'
+// 可选头像列表
+export const AVATAR_OPTIONS = ['/icons/1f464.svg','/icons/1f9d1-200d-1f373.svg','/icons/1f60b.svg','/icons/1f35c.svg','/icons/1f371.svg','/icons/1f345.svg','/icons/1f957.svg','/icons/1f35d.svg','/icons/1f365.svg']
+// 默认头像地址
+const DEFAULT_AVATAR = AVATAR_OPTIONS[0]
 
+// bcrypt 加密密码
 function hash(value) {
   return bcrypt.hashSync(value, BCRYPT_ROUNDS)
 }
 
+// bcrypt 校验密码
 function verify(value, digest) {
   try {
     return bcrypt.compareSync(value, digest || '')
@@ -25,14 +32,16 @@ function verify(value, digest) {
   }
 }
 
+// 校验并整理昵称
 function normalizeNickname(value) {
   if (value === undefined || value === null || value === '') return undefined
   return text(value, '昵称', { max: 12 })
 }
 
+// 注册新用户（含密保）
 export async function register(payload = {}) {
-  // 注册时用户分别填写登录账号（username）和昵称（nickname）
   const username = assertUsername(payload.username)
+  // 昵称输入
   const nickname = normalizeNickname(payload.nickname)
   if (!nickname) throw new ApiError(400, '请输入昵称')
   const password = assertPassword(payload.password, '密码')
@@ -50,8 +59,8 @@ export async function register(payload = {}) {
   try {
     result = await query(
       `INSERT INTO app_user
-        (username, password_hash, nickname, avatar_type, avatar_value, security_question, security_answer_hash, status)
-       VALUES (?, ?, ?, 1, ?, ?, ?, 1)`,
+        (username, password_hash, nickname, avatar, security_question, security_answer_hash, status)
+       VALUES (?, ?, ?, ?, ?, ?, 1)`,
       [username, hash(password), nickname, DEFAULT_AVATAR, securityQuestion, hash(normalizeAnswer(answerRaw))]
     )
   } catch (err) {
@@ -62,6 +71,7 @@ export async function register(payload = {}) {
   return { token: signUserToken(row), user: toPublicUser(row) }
 }
 
+// 核对账号密码并签发 token
 export async function login(payload = {}) {
   const username = String(payload.username ?? '').trim()
   const password = String(payload.password ?? '')
@@ -76,6 +86,7 @@ export async function login(payload = {}) {
   return { token: signUserToken(row), user: toPublicUser(row) }
 }
 
+// 按用户名返回密保问题
 export async function getPasswordQuestion(usernameRaw) {
   const username = String(usernameRaw ?? '').trim()
   if (!username) throw new ApiError(400, '请输入用户名')
@@ -86,6 +97,7 @@ export async function getPasswordQuestion(usernameRaw) {
   return { username: row.username, securityQuestion: row.security_question }
 }
 
+// 通过密保答案重置密码
 export async function resetPassword(payload = {}) {
   const username = String(payload.username ?? '').trim()
   if (!username) throw new ApiError(400, '请输入用户名')
@@ -111,6 +123,7 @@ export async function resetPassword(payload = {}) {
   return { message: '密码重置成功，请使用新密码登录' }
 }
 
+// 修改昵称和头像
 export async function updateProfile(userId, payload = {}) {
   const row = await queryOne('SELECT * FROM app_user WHERE id = ? LIMIT 1', [userId])
   if (!row) throw new ApiError(404, '账号不存在')
@@ -120,39 +133,22 @@ export async function updateProfile(userId, payload = {}) {
     nickname = text(payload.nickname, '昵称', { max: 12 })
   }
 
-  let avatarType = row.avatar_type
-  let avatarValue = row.avatar_value
-  const typeGiven = payload.avatarType !== undefined
-  const valueGiven = payload.avatarValue !== undefined
-  if (typeGiven) {
-    avatarType = Number(payload.avatarType)
-    if (![1, 2].includes(avatarType)) throw new ApiError(400, '头像类型不正确')
-  }
-  if (valueGiven) {
-    avatarValue = text(payload.avatarValue, '头像', { max: 500 })
-    if (avatarValue.startsWith('data:')) {
-      throw new ApiError(400, '头像请先通过上传接口上传，再使用返回的图片地址')
-    }
-    if (avatarType === 2 && !/^(\/uploads\/|https?:\/\/)/i.test(avatarValue)) {
-      throw new ApiError(400, '头像图片地址格式不正确，请重新上传')
-    }
-    if (avatarType === 1 && Array.from(avatarValue).length > 16) {
-      throw new ApiError(400, '预设头像不正确，请重新选择')
-    }
-  } else if (typeGiven && avatarType === 1 && row.avatar_type !== 1) {
-    avatarValue = DEFAULT_AVATAR
+  let avatar = row.avatar || DEFAULT_AVATAR
+  if (payload.avatar !== undefined) {
+    avatar = text(payload.avatar, '头像', { max: 80 })
+    if (!AVATAR_OPTIONS.includes(avatar)) throw new ApiError(400, '请选择预设头像')
   }
 
-  await query('UPDATE app_user SET nickname = ?, avatar_type = ?, avatar_value = ? WHERE id = ?', [
+  await query('UPDATE app_user SET nickname = ?, avatar = ? WHERE id = ?', [
     nickname,
-    avatarType,
-    avatarValue,
+    avatar,
     userId
   ])
   const updated = await queryOne('SELECT * FROM app_user WHERE id = ? LIMIT 1', [userId])
   return toPublicUser(updated)
 }
 
+// 修改登录用户名
 export async function changeUsername(userId, payload = {}) {
   const username = assertUsername(payload.newUsername ?? payload.username)
   const password = String(payload.password ?? payload.currentPassword ?? '')
@@ -172,6 +168,7 @@ export async function changeUsername(userId, payload = {}) {
   return toPublicUser(updated)
 }
 
+// 修改登录密码
 export async function changePassword(userId, payload = {}) {
   const oldPassword = String(payload.oldPassword ?? payload.currentPassword ?? '')
   if (!oldPassword) throw new ApiError(400, '请输入原密码')
@@ -187,6 +184,7 @@ export async function changePassword(userId, payload = {}) {
   return { message: '密码修改成功' }
 }
 
+// 按编号查询当前用户
 export async function getCurrentUser(userId) {
   const row = await queryOne('SELECT * FROM app_user WHERE id = ? LIMIT 1', [userId])
   if (!row) throw new ApiError(404, '账号不存在')

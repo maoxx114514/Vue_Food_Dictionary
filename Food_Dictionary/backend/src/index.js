@@ -1,9 +1,12 @@
+// [文件说明] 后端启动入口：检查数据库后监听端口
 import { createApp } from './app.js'
 import { env } from './config/env.js'
 import { pingDb, pool } from './config/db.js'
 
+// Express 实例
 const app = createApp()
 
+// 启动服务：检查数据库并开始监听端口
 async function start() {
   try {
     await pingDb()
@@ -27,7 +30,6 @@ async function start() {
       try {
         await pool.end()
       } catch {
-        // 忽略关闭连接池错误
       }
       process.exit(0)
     })

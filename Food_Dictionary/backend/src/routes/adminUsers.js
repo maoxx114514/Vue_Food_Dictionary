@@ -1,21 +1,16 @@
+// [文件说明] 后台管理员账号管理接口
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import { query, queryOne } from '../config/db.js'
 import { ApiError, asyncHandler, escapeLike, ok, paginationFromQuery, toBool } from '../utils/http.js'
-import { requireAdmin, requireSuperAdmin } from '../middleware/auth.js'
-import { assertPassword, assertUsername, integer, oneOf, text } from '../utils/validate.js'
+import { requireAdmin } from '../middleware/auth.js'
+import { assertPassword, assertUsername, integer, text } from '../utils/validate.js'
 import { toAdmin } from '../utils/mappers.js'
 
+// 创建路由实例
 const router = Router()
-const ADMIN_ROLES = ['super_admin', 'editor', 'guest']
 
-async function countActiveSuperAdmins() {
-  const row = await queryOne(
-    "SELECT COUNT(*) AS count FROM admin_user WHERE role = 'super_admin' AND status = 1"
-  )
-  return Number(row?.count || 0)
-}
-
+// 接口路由：GET /
 router.get(
   '/',
   requireAdmin,
@@ -28,11 +23,6 @@ router.get(
       const like = `%${escapeLike(keyword)}%`
       where.push('(username LIKE ? OR display_name LIKE ?)')
       params.push(like, like)
-    }
-    if (req.query.role) {
-      if (!ADMIN_ROLES.includes(req.query.role)) throw new ApiError(400, '角色筛选不正确')
-      where.push('role = ?')
-      params.push(req.query.role)
     }
     if (req.query.status !== undefined && req.query.status !== '') {
       const status = toBool(req.query.status)
@@ -55,32 +45,33 @@ router.get(
   })
 )
 
+// 接口路由：POST /
 router.post(
   '/',
-  requireSuperAdmin,
+  requireAdmin,
   asyncHandler(async (req, res) => {
     const body = req.body || {}
     const username = assertUsername(body.username)
     const password = assertPassword(body.password, '密码')
     const displayName = text(body.displayName ?? body.name ?? username, '显示名称', { max: 20 })
-    const role = oneOf(body.role, '角色', ADMIN_ROLES)
     const status = toBool(body.status, true) ? 1 : 0
 
     const dup = await queryOne('SELECT id FROM admin_user WHERE username = ? LIMIT 1', [username])
     if (dup) throw new ApiError(409, '该管理员账号已存在')
     const result = await query(
-      `INSERT INTO admin_user (username, password_hash, display_name, role, status)
-       VALUES (?, ?, ?, ?, ?)`,
-      [username, bcrypt.hashSync(password, 10), displayName, role, status]
+      `INSERT INTO admin_user (username, password_hash, display_name, status)
+       VALUES (?, ?, ?, ?)`,
+      [username, bcrypt.hashSync(password, 10), displayName, status]
     )
     const row = await queryOne('SELECT * FROM admin_user WHERE id = ? LIMIT 1', [result.insertId])
     return ok(res, toAdmin(row), '管理员已新增')
   })
 )
 
+// 接口路由：PUT /:id
 router.put(
   '/:id',
-  requireSuperAdmin,
+  requireAdmin,
   asyncHandler(async (req, res) => {
     const id = integer(req.params.id, '管理员编号', { min: 1 })
     const row = await queryOne('SELECT * FROM admin_user WHERE id = ? LIMIT 1', [id])
@@ -90,32 +81,19 @@ router.put(
     const displayName = body.displayName !== undefined || body.name !== undefined
       ? text(body.displayName ?? body.name, '显示名称', { max: 20 })
       : row.display_name
-    const role = body.role !== undefined ? oneOf(body.role, '角色', ADMIN_ROLES) : row.role
     const status = body.status !== undefined ? (toBool(body.status) ? 1 : 0) : row.status
-
     if (id === req.admin.id && status === 0) throw new ApiError(400, '不能停用当前登录的管理员账号')
-    if (id === req.admin.id && role !== 'super_admin') {
-      throw new ApiError(400, '不能降级当前登录的超级管理员账号')
-    }
-    if (row.role === 'super_admin' && row.status && (role !== 'super_admin' || status === 0)) {
-      const activeSupers = await countActiveSuperAdmins()
-      if (activeSupers <= 1) throw new ApiError(400, '至少需要保留一个启用的超级管理员')
-    }
 
-    await query('UPDATE admin_user SET display_name = ?, role = ?, status = ? WHERE id = ?', [
-      displayName,
-      role,
-      status,
-      id
-    ])
+    await query('UPDATE admin_user SET display_name = ?, status = ? WHERE id = ?', [displayName, status, id])
     const fresh = await queryOne('SELECT * FROM admin_user WHERE id = ? LIMIT 1', [id])
     return ok(res, toAdmin(fresh), '管理员已更新')
   })
 )
 
+// 接口路由：POST /:id/reset-password
 router.post(
   '/:id/reset-password',
-  requireSuperAdmin,
+  requireAdmin,
   asyncHandler(async (req, res) => {
     const id = integer(req.params.id, '管理员编号', { min: 1 })
     const row = await queryOne('SELECT id FROM admin_user WHERE id = ? LIMIT 1', [id])
@@ -126,18 +104,15 @@ router.post(
   })
 )
 
+// 接口路由：DELETE /:id
 router.delete(
   '/:id',
-  requireSuperAdmin,
+  requireAdmin,
   asyncHandler(async (req, res) => {
     const id = integer(req.params.id, '管理员编号', { min: 1 })
-    const row = await queryOne('SELECT * FROM admin_user WHERE id = ? LIMIT 1', [id])
+    const row = await queryOne('SELECT id FROM admin_user WHERE id = ? LIMIT 1', [id])
     if (!row) throw new ApiError(404, '管理员不存在')
     if (id === req.admin.id) throw new ApiError(400, '不能删除当前登录的管理员账号')
-    if (row.role === 'super_admin' && row.status) {
-      const activeSupers = await countActiveSuperAdmins()
-      if (activeSupers <= 1) throw new ApiError(400, '至少需要保留一个启用的超级管理员')
-    }
     await query('DELETE FROM admin_user WHERE id = ?', [id])
     return ok(res, null, '管理员已删除')
   })

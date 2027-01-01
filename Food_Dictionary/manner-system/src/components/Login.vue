@@ -1,21 +1,25 @@
 <script setup>
-/* ===================================================================
-   Login.vue —— 后台登录页
-   账号密码暂时写死 admin / 123456（和前台、参考项目一致），
-   以后接数据库时把校验换成 axios 请求即可。
-   =================================================================== */
+// [文件说明] 后台登录页
+
+
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { adminLogin } from '../api/index.js'
-import { setLogin } from '../utils/adminAuth.js'
+import { setLogin } from '../utils/index.js'
 
+// 路由实例
 const router = useRouter()
 
+// 账号输入
 const username = ref('')
+// 密码输入
 const password = ref('')
+// 错误提示信息
 const errorMsg = ref('')
+// 加载状态
 const loading = ref(false)
 
+// 校验并提交登录
 async function onLogin() {
     if (loading.value) return
     errorMsg.value = ''
@@ -85,7 +89,6 @@ async function onLogin() {
                 <el-button class="login-btn" type="primary" size="large" :loading="loading"
                     @click="onLogin">登 录</el-button>
 
-                <!-- <p class="login-hint mono">DEFAULT ACCOUNT: admin / 123456</p> -->
             </el-form>
         </div>
 
@@ -108,7 +111,6 @@ async function onLogin() {
     background-size: auto, 32px 32px, 32px 32px, auto;
 }
 
-/* 卡片 + 左上/右下两个琥珀色直角，做出“控制面板”的感觉 */
 .login-card {
     position: relative;
     width: 100%;

@@ -1,6 +1,7 @@
+// [文件说明] 后台食谱审核接口
 import { Router } from 'express'
 import { ApiError, asyncHandler, ok } from '../utils/http.js'
-import { requireAdmin, requireAdminWriter } from '../middleware/auth.js'
+import { requireAdmin } from '../middleware/auth.js'
 import { integer } from '../utils/validate.js'
 import {
   approveSubmission,
@@ -10,8 +11,10 @@ import {
   rejectSubmission
 } from '../services/recipeService.js'
 
+// 创建路由实例
 const router = Router()
 
+// 接口路由：GET /
 router.get(
   '/',
   requireAdmin,
@@ -26,6 +29,7 @@ router.get(
   })
 )
 
+// 接口路由：GET /:id
 router.get(
   '/:id',
   requireAdmin,
@@ -37,9 +41,10 @@ router.get(
   })
 )
 
+// 接口路由：POST /:id/approve
 router.post(
   '/:id/approve',
-  requireAdminWriter,
+  requireAdmin,
   asyncHandler(async (req, res) => {
     const id = integer(req.params.id, '食谱编号', { min: 1 })
     const result = await approveSubmission(req.admin.id, id)
@@ -47,9 +52,10 @@ router.post(
   })
 )
 
+// 接口路由：POST /:id/reject
 router.post(
   '/:id/reject',
-  requireAdminWriter,
+  requireAdmin,
   asyncHandler(async (req, res) => {
     const id = integer(req.params.id, '食谱编号', { min: 1 })
     const item = await rejectSubmission(req.admin.id, id, req.body?.reason)
@@ -57,9 +63,10 @@ router.post(
   })
 )
 
+// 接口路由：DELETE /:id
 router.delete(
   '/:id',
-  requireAdminWriter,
+  requireAdmin,
   asyncHandler(async (req, res) => {
     const id = integer(req.params.id, '食谱编号', { min: 1 })
     const item = await deleteAdminRecipe(id)

@@ -1,24 +1,27 @@
+// [文件说明] JWT 签发与前台、后台登录校验中间件
 import jwt from 'jsonwebtoken'
 import { env } from '../config/env.js'
 import { queryOne } from '../config/db.js'
 import { ApiError, asyncHandler } from '../utils/http.js'
 
+// 签发前台用户 token
 export function signUserToken(user) {
   return jwt.sign({ sub: user.id, typ: 'user' }, env.jwtSecret, { expiresIn: env.jwtUserExpires })
 }
 
+// 签发后台管理员 token
 export function signAdminToken(admin) {
-  return jwt.sign({ sub: admin.id, typ: 'admin', role: admin.role }, env.jwtSecret, {
-    expiresIn: env.jwtAdminExpires
-  })
+  return jwt.sign({ sub: admin.id, typ: 'admin' }, env.jwtSecret, { expiresIn: env.jwtAdminExpires })
 }
 
+// 从请求头读取 token
 function readToken(req) {
   const header = req.headers.authorization || ''
   const match = /^Bearer\s+(.+)$/i.exec(header)
   return match ? match[1].trim() : ''
 }
 
+// 校验 token 并取出载荷
 function verifyToken(token) {
   if (!token) return null
   try {
@@ -28,6 +31,7 @@ function verifyToken(token) {
   }
 }
 
+// 根据 token 查找有效的后台/前台用户
 async function resolveUser(payload) {
   if (!payload || payload.typ !== 'user') throw new ApiError(401, '登录类型不正确，请重新登录')
   const user = await queryOne('SELECT * FROM app_user WHERE id = ? LIMIT 1', [payload.sub])
@@ -36,6 +40,7 @@ async function resolveUser(payload) {
   return user
 }
 
+// 根据 token 查找有效的管理员
 async function resolveAdmin(payload) {
   if (!payload || payload.typ !== 'admin') throw new ApiError(401, '登录类型不正确，请重新登录')
   const admin = await queryOne('SELECT * FROM admin_user WHERE id = ? LIMIT 1', [payload.sub])
@@ -44,6 +49,7 @@ async function resolveAdmin(payload) {
   return admin
 }
 
+// 前台登录校验中间件
 export const requireUser = asyncHandler(async (req, res, next) => {
   const token = readToken(req)
   if (!token) throw new ApiError(401, '请先登录')
@@ -52,6 +58,7 @@ export const requireUser = asyncHandler(async (req, res, next) => {
   next()
 })
 
+// 后台登录校验中间件
 export const requireAdmin = asyncHandler(async (req, res, next) => {
   const token = readToken(req)
   if (!token) throw new ApiError(401, '请先登录后台')
@@ -60,47 +67,7 @@ export const requireAdmin = asyncHandler(async (req, res, next) => {
   next()
 })
 
-export const requireAdminWriter = asyncHandler(async (req, res, next) => {
-  const token = readToken(req)
-  if (!token) throw new ApiError(401, '请先登录后台')
-  const payload = verifyToken(token)
-  req.admin = await resolveAdmin(payload)
-  if (!['super_admin', 'editor'].includes(req.admin.role)) {
-    throw new ApiError(403, '当前管理员角色为只读，不能执行此操作')
-  }
-  next()
-})
-
-export const requireSuperAdmin = asyncHandler(async (req, res, next) => {
-  const token = readToken(req)
-  if (!token) throw new ApiError(401, '请先登录后台')
-  const payload = verifyToken(token)
-  req.admin = await resolveAdmin(payload)
-  if (req.admin.role !== 'super_admin') {
-    throw new ApiError(403, '只有超级管理员可以执行此操作')
-  }
-  next()
-})
-
-/* 上传接口：前台用户和后台管理员（editor / super_admin）都可以上传图片 */
-export const requireUploader = asyncHandler(async (req, res, next) => {
-  const token = readToken(req)
-  if (!token) throw new ApiError(401, '请先登录后再上传图片')
-  const payload = verifyToken(token)
-  if (!payload) throw new ApiError(401, '请先登录后再上传图片')
-  if (payload.typ === 'user') {
-    req.uploader = { type: 'user', user: await resolveUser(payload) }
-  } else if (payload.typ === 'admin') {
-    const admin = await resolveAdmin(payload)
-    if (admin.role === 'guest') throw new ApiError(403, '当前管理员角色为只读，不能上传图片')
-    req.uploader = { type: 'admin', admin }
-  } else {
-    throw new ApiError(401, '登录类型不正确，请重新登录')
-  }
-  next()
-})
-
-/* 可选登录：带上合法 token 时解析用户，没带或失效时不报错 */
+// 可选登录校验中间件
 export const optionalUser = asyncHandler(async (req, res, next) => {
   const token = readToken(req)
   if (!token) return next()
@@ -111,7 +78,7 @@ export const optionalUser = asyncHandler(async (req, res, next) => {
       if (user && user.status) req.appUser = user
     }
   } catch {
-    // 可选登录失败时忽略
+    // 游客访问时忽略无效 token
   }
   next()
 })
