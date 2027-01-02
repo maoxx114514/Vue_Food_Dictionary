@@ -1,106 +1,93 @@
-// [文件说明] 用户登录状态与个人信息 Pinia 状态
+// 用户状态：保存 token、个人资料，以及登录、注册、密保和资料修改方法
 import { reactive, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { authApi } from '../api/index.js'
-import { DEFAULT_AVATAR } from '../utils/index.js'
+import { userApi } from '../api/user.js'
+import { DEFAULT_AVATAR } from '../utils/config.js'
 
-// 创建空白的用户资料
-function emptyProfile() {
-    return {
-        id: null,
-        username: '',
-        nickname: '',
-        avatar: '',
-                question: '',
-        status: 1,
-        createdAt: ''
-    }
-}
+// 用户资料在 localStorage 中的缓存键名
+const USER_KEY = 'fd_user'
+// 没有登录时的空白资料
+const emptyProfile = () => ({
+    id: null,
+    username: '',
+    nickname: '',
+    avatar: '',
+    question: '',
+    status: 1,
+    createdAt: ''
+})
 
-// 缓存用户资料
-function cacheUser(raw) {
-    if (!raw) return
+// 读取上次缓存的用户资料，缓存损坏时返回 null
+function readCache() {
     try {
-        localStorage.setItem('fd_user', JSON.stringify(raw))
-    } catch {
-
-    }
-}
-
-// 读取本地缓存的用户资料
-function readCachedUser() {
-    try {
-        return JSON.parse(localStorage.getItem('fd_user') || 'null')
+        return JSON.parse(localStorage.getItem(USER_KEY) || 'null')
     } catch {
         return null
     }
 }
 
 export const useUserStore = defineStore('user', () => {
-    // 登录令牌
+    // 登录令牌，刷新页面后从 localStorage 恢复
     const token = ref(localStorage.getItem('token') || '')
     // 当前用户资料
     const profile = reactive(emptyProfile())
-    // 是否已完成登录恢复
-    const restored = ref(false)
-    // 登录失败提示
+    // 最近一次登录失败的原因
     const lastError = ref('')
 
-    // 把用户信息写入状态和本地缓存
-    function applyUser(raw) {
-        const data = raw || {}
-        profile.id = data.id ?? null
-        profile.username = data.username || ''
-        profile.nickname = data.nickname || data.username || ''
-        profile.avatar = data.avatar || DEFAULT_AVATAR
-                profile.question = data.securityQuestion || ''
-        profile.status = data.status ?? 1
-        profile.createdAt = data.createdAt || ''
-        if (raw) cacheUser(raw)
+    // 把后端用户资料同步到 state 和本地缓存
+    function saveUser(raw) {
+        if (!raw) return
+        Object.assign(profile, {
+            id: raw.id ?? null,
+            username: raw.username || '',
+            nickname: raw.nickname || raw.username || '',
+            avatar: raw.avatar || DEFAULT_AVATAR,
+            question: raw.securityQuestion || '',
+            status: raw.status ?? 1,
+            createdAt: raw.createdAt || ''
+        })
+        try {
+            localStorage.setItem(USER_KEY, JSON.stringify(raw))
+        } catch {}
     }
 
-    // 保存或清除登录令牌
+    // 保存 token；传空值表示清除
     function setToken(value) {
         token.value = value || ''
         if (token.value) localStorage.setItem('token', token.value)
         else localStorage.removeItem('token')
     }
 
-    // 清理本地登录信息
+    // 退出登录：清掉 token、缓存和当前资料
     function clearLocal() {
         setToken('')
-        localStorage.removeItem('fd_user')
+        localStorage.removeItem(USER_KEY)
         Object.assign(profile, emptyProfile())
     }
 
-    // 启动时用本地 token 恢复登录状态
-    async function restoreSession() {
-        if (!token.value) {
-            restored.value = true
-            return false
-        }
-        const cached = readCachedUser()
-        if (cached) applyUser(cached)
+    // 用本地 token 恢复登录状态；遇到 401 说明 token 过期，需要重新登录
+    async function restore() {
+        if (!token.value) return false
+        const cached = readCache()
+        if (cached) saveUser(cached)
         try {
-            const res = await authApi.me()
-            if (res?.user) applyUser(res.user)
-            else if (res?.id) applyUser(res)
-            restored.value = true
+            const res = await userApi.me()
+            const raw = res?.user || (res?.id ? res : null)
+            if (raw) saveUser(raw)
             return true
         } catch (err) {
             if (err?.status === 401) clearLocal()
-            restored.value = true
             return false
         }
     }
 
-    // 核对账号密码并签发 token
+    // 登录成功后保存 token 和用户资料
     async function login(username, password) {
         lastError.value = ''
         try {
-            const res = await authApi.login({ username, password })
+            const res = await userApi.login({ username, password })
             setToken(res.token)
-            applyUser(res.user)
+            saveUser(res.user)
             return true
         } catch (err) {
             lastError.value = err?.message || '账号或密码不正确'
@@ -108,10 +95,10 @@ export const useUserStore = defineStore('user', () => {
         }
     }
 
-    // 注册新用户（含密保）
+    // 注册新用户，页面通过 ok 判断是否成功
     async function register({ username, nickname, password, confirmPassword, question, answer }) {
         try {
-            const res = await authApi.register({
+            const res = await userApi.register({
                 username,
                 nickname,
                 password,
@@ -130,9 +117,9 @@ export const useUserStore = defineStore('user', () => {
     }
 
     // 根据账号查询密保问题
-    async function getSecurityQuestion(username) {
+    async function getQuestion(username) {
         try {
-            const res = await authApi.passwordQuestion(username)
+            const res = await userApi.question(username)
             return {
                 ok: true,
                 username: res?.username || username,
@@ -143,20 +130,14 @@ export const useUserStore = defineStore('user', () => {
         }
     }
 
-    // 通过密保答案重置密码
-    async function resetPasswordBySecurity(usernameOrPayload, answer, newPassword, confirmPassword) {
+    // 回答密保问题并重置密码
+    async function resetPassword({ username, answer, newPassword, confirmPassword }) {
         try {
-            let payload
-            if (usernameOrPayload && typeof usernameOrPayload === 'object') {
-                payload = usernameOrPayload
-            } else {
-                payload = { username: usernameOrPayload, answer, newPassword, confirmPassword }
-            }
-            await authApi.resetPassword({
-                username: payload.username,
-                securityAnswer: payload.answer,
-                newPassword: payload.newPassword,
-                confirmPassword: payload.confirmPassword || payload.newPassword
+            await userApi.resetPassword({
+                username,
+                securityAnswer: answer,
+                newPassword,
+                confirmPassword: confirmPassword || newPassword
             })
             return { ok: true }
         } catch (err) {
@@ -164,14 +145,14 @@ export const useUserStore = defineStore('user', () => {
         }
     }
 
-    // 修改昵称和头像
+    // 修改昵称或头像，只提交传入的字段
     async function updateProfile(payload = {}) {
         const body = {}
         if (payload.nickname !== undefined) body.nickname = String(payload.nickname).trim()
         if (payload.avatar !== undefined) body.avatar = String(payload.avatar || '')
         try {
-            const res = await authApi.updateProfile(body)
-            if (res?.user) applyUser(res.user)
+            const res = await userApi.updateProfile(body)
+            if (res?.user) saveUser(res.user)
             return { ok: true }
         } catch (err) {
             return { ok: false, message: err?.message || '保存失败' }
@@ -179,10 +160,10 @@ export const useUserStore = defineStore('user', () => {
     }
 
     // 修改登录用户名
-    async function renameUsername(newUsername, password) {
+    async function changeUsername(newUsername, password) {
         try {
-            const res = await authApi.changeUsername({ newUsername, password })
-            if (res?.user) applyUser(res.user)
+            const res = await userApi.changeUsername({ newUsername, password })
+            if (res?.user) saveUser(res.user)
             return { ok: true, username: res?.user?.username || newUsername }
         } catch (err) {
             return { ok: false, message: err?.message || '修改用户名失败' }
@@ -192,7 +173,7 @@ export const useUserStore = defineStore('user', () => {
     // 修改登录密码
     async function changePassword(oldPassword, newPassword, confirmPassword) {
         try {
-            await authApi.changePassword({
+            await userApi.changePassword({
                 oldPassword,
                 newPassword,
                 confirmPassword: confirmPassword || newPassword
@@ -211,16 +192,15 @@ export const useUserStore = defineStore('user', () => {
     return {
         token,
         profile,
-        restored,
         lastError,
         login,
         register,
         logout,
-        restoreSession,
-        getSecurityQuestion,
-        resetPasswordBySecurity,
+        restore,
+        getQuestion,
+        resetPassword,
         updateProfile,
-        renameUsername,
+        changeUsername,
         changePassword
     }
 })

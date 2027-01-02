@@ -1,10 +1,10 @@
 // [文件说明] 后台登录、当前管理员与退出接口
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
-import { query, queryOne } from '../config/db.js'
-import { ApiError, asyncHandler, ok } from '../utils/http.js'
-import { requireAdmin, signAdminToken } from '../middleware/auth.js'
-import { toAdmin } from '../utils/mappers.js'
+import { query, queryOne } from '../../config/db.js'
+import { ApiError, asyncHandler, ok } from '../../utils/response.js'
+import { requireAdmin, signAdminToken } from '../../middleware/auth.js'
+import { toAdmin } from '../../utils/mapper.js'
 
 // 创建路由实例
 const router = Router()

@@ -1,29 +1,33 @@
-// [文件说明] 用户注册、登录、密保、资料和密码业务
+// 用户业务：注册、登录、密保、资料和密码
 import bcrypt from 'bcryptjs'
 import { query, queryOne } from '../config/db.js'
-import { ApiError } from '../utils/http.js'
-import { toPublicUser } from '../utils/mappers.js'
-import {
-  assertPassword,
-  assertUsername,
-  normalizeAnswer,
-  text
-} from '../utils/validate.js'
+import { ApiError } from '../utils/response.js'
+import { toUser } from '../utils/mapper.js'
+import { assertPassword, assertUsername, normalizeAnswer, text } from '../utils/validate.js'
 import { signUserToken } from '../middleware/auth.js'
 
-// bcrypt 加密强度
+// 密码加密强度
 const BCRYPT_ROUNDS = 10
-// 可选头像列表
-export const AVATAR_OPTIONS = ['/icons/1f464.svg','/icons/1f9d1-200d-1f373.svg','/icons/1f60b.svg','/icons/1f35c.svg','/icons/1f371.svg','/icons/1f345.svg','/icons/1f957.svg','/icons/1f35d.svg','/icons/1f365.svg']
-// 默认头像地址
+// 可选头像列表，第一个是默认头像
+const AVATAR_OPTIONS = [
+  '/icons/1f464.svg',
+  '/icons/1f9d1-200d-1f373.svg',
+  '/icons/1f60b.svg',
+  '/icons/1f35c.svg',
+  '/icons/1f371.svg',
+  '/icons/1f345.svg',
+  '/icons/1f957.svg',
+  '/icons/1f35d.svg',
+  '/icons/1f365.svg'
+]
 const DEFAULT_AVATAR = AVATAR_OPTIONS[0]
 
-// bcrypt 加密密码
+// 加密密码
 function hash(value) {
   return bcrypt.hashSync(value, BCRYPT_ROUNDS)
 }
 
-// bcrypt 校验密码
+// 检查明文密码和数据库里的加密密码是否一致
 function verify(value, digest) {
   try {
     return bcrypt.compareSync(value, digest || '')
@@ -32,22 +36,23 @@ function verify(value, digest) {
   }
 }
 
-// 校验并整理昵称
+// 昵称可以不传；传了就必须符合长度要求
 function normalizeNickname(value) {
   if (value === undefined || value === null || value === '') return undefined
   return text(value, '昵称', { max: 12 })
 }
 
-// 注册新用户（含密保）
+// 注册新用户（包含密保问题）
 export async function register(payload = {}) {
   const username = assertUsername(payload.username)
-  // 昵称输入
   const nickname = normalizeNickname(payload.nickname)
   if (!nickname) throw new ApiError(400, '请输入昵称')
+
   const password = assertPassword(payload.password, '密码')
   if (payload.confirmPassword !== undefined && payload.confirmPassword !== password) {
     throw new ApiError(400, '两次输入的密码不一致')
   }
+
   const securityQuestion = text(payload.securityQuestion, '密保问题', { max: 50 })
   const answerRaw = String(payload.securityAnswer ?? '').trim()
   if (!answerRaw) throw new ApiError(400, '请填写密保答案')
@@ -55,6 +60,7 @@ export async function register(payload = {}) {
 
   const existing = await queryOne('SELECT id FROM app_user WHERE username = ? LIMIT 1', [username])
   if (existing) throw new ApiError(409, '该账号已被使用，请换一个')
+
   let result
   try {
     result = await query(
@@ -64,14 +70,15 @@ export async function register(payload = {}) {
       [username, hash(password), nickname, DEFAULT_AVATAR, securityQuestion, hash(normalizeAnswer(answerRaw))]
     )
   } catch (err) {
-    if (err && err.code === 'ER_DUP_ENTRY') throw new ApiError(409, '该账号已被使用，请换一个')
+    if (err?.code === 'ER_DUP_ENTRY') throw new ApiError(409, '该账号已被使用，请换一个')
     throw err
   }
+
   const row = await queryOne('SELECT * FROM app_user WHERE id = ? LIMIT 1', [result.insertId])
-  return { token: signUserToken(row), user: toPublicUser(row) }
+  return { token: signUserToken(row), user: toUser(row) }
 }
 
-// 核对账号密码并签发 token
+// 登录：核对账号密码后返回 token
 export async function login(payload = {}) {
   const username = String(payload.username ?? '').trim()
   const password = String(payload.password ?? '')
@@ -79,20 +86,19 @@ export async function login(payload = {}) {
   if (!password) throw new ApiError(400, '请输入密码')
 
   const row = await queryOne('SELECT * FROM app_user WHERE username = ? LIMIT 1', [username])
-  if (!row || !verify(password, row.password_hash)) {
-    throw new ApiError(400, '账号或密码不正确')
-  }
+  if (!row || !verify(password, row.password_hash)) throw new ApiError(400, '账号或密码不正确')
   if (!row.status) throw new ApiError(403, '该账号已被禁用，无法登录')
-  return { token: signUserToken(row), user: toPublicUser(row) }
+  return { token: signUserToken(row), user: toUser(row) }
 }
 
-// 按用户名返回密保问题
-export async function getPasswordQuestion(usernameRaw) {
+// 根据用户名查询密保问题
+export async function getQuestion(usernameRaw) {
   const username = String(usernameRaw ?? '').trim()
   if (!username) throw new ApiError(400, '请输入用户名')
-  const row = await queryOne('SELECT id, username, security_question FROM app_user WHERE username = ? LIMIT 1', [
-    username
-  ])
+  const row = await queryOne(
+    'SELECT id, username, security_question FROM app_user WHERE username = ? LIMIT 1',
+    [username]
+  )
   if (!row) throw new ApiError(404, '账号不存在')
   return { username: row.username, securityQuestion: row.security_question }
 }
@@ -103,6 +109,7 @@ export async function resetPassword(payload = {}) {
   if (!username) throw new ApiError(400, '请输入用户名')
   const answerRaw = String(payload.securityAnswer ?? '').trim()
   if (!answerRaw) throw new ApiError(400, '请输入密保答案')
+
   const newPassword = assertPassword(payload.newPassword, '新密码')
   if (payload.confirmPassword !== undefined && payload.confirmPassword !== newPassword) {
     throw new ApiError(400, '两次输入的新密码不一致')
@@ -116,22 +123,19 @@ export async function resetPassword(payload = {}) {
   if (!verify(normalizeAnswer(answerRaw), row.security_answer_hash)) {
     throw new ApiError(400, '密保答案不正确')
   }
-  if (verify(newPassword, row.password_hash)) {
-    throw new ApiError(400, '新密码不能和原密码相同')
-  }
+  if (verify(newPassword, row.password_hash)) throw new ApiError(400, '新密码不能和原密码相同')
+
   await query('UPDATE app_user SET password_hash = ? WHERE id = ?', [hash(newPassword), row.id])
   return { message: '密码重置成功，请使用新密码登录' }
 }
 
-// 修改昵称和头像
+// 修改昵称或头像
 export async function updateProfile(userId, payload = {}) {
   const row = await queryOne('SELECT * FROM app_user WHERE id = ? LIMIT 1', [userId])
   if (!row) throw new ApiError(404, '账号不存在')
 
   let nickname = row.nickname
-  if (payload.nickname !== undefined) {
-    nickname = text(payload.nickname, '昵称', { max: 12 })
-  }
+  if (payload.nickname !== undefined) nickname = text(payload.nickname, '昵称', { max: 12 })
 
   let avatar = row.avatar || DEFAULT_AVATAR
   if (payload.avatar !== undefined) {
@@ -139,13 +143,9 @@ export async function updateProfile(userId, payload = {}) {
     if (!AVATAR_OPTIONS.includes(avatar)) throw new ApiError(400, '请选择预设头像')
   }
 
-  await query('UPDATE app_user SET nickname = ?, avatar = ? WHERE id = ?', [
-    nickname,
-    avatar,
-    userId
-  ])
+  await query('UPDATE app_user SET nickname = ?, avatar = ? WHERE id = ?', [nickname, avatar, userId])
   const updated = await queryOne('SELECT * FROM app_user WHERE id = ? LIMIT 1', [userId])
-  return toPublicUser(updated)
+  return toUser(updated)
 }
 
 // 修改登录用户名
@@ -158,14 +158,16 @@ export async function changeUsername(userId, payload = {}) {
   if (!row) throw new ApiError(404, '账号不存在')
   if (!verify(password, row.password_hash)) throw new ApiError(400, '当前密码不正确')
   if (row.username === username) throw new ApiError(400, '新用户名不能和当前用户名相同')
+
   const dup = await queryOne('SELECT id FROM app_user WHERE username = ? AND id <> ? LIMIT 1', [
     username,
     userId
   ])
   if (dup) throw new ApiError(409, '该用户名已被使用，请换一个')
+
   await query('UPDATE app_user SET username = ? WHERE id = ?', [username, userId])
   const updated = await queryOne('SELECT * FROM app_user WHERE id = ? LIMIT 1', [userId])
-  return toPublicUser(updated)
+  return toUser(updated)
 }
 
 // 修改登录密码
@@ -176,17 +178,19 @@ export async function changePassword(userId, payload = {}) {
   if (payload.confirmPassword !== undefined && payload.confirmPassword !== newPassword) {
     throw new ApiError(400, '两次输入的新密码不一致')
   }
+
   const row = await queryOne('SELECT * FROM app_user WHERE id = ? LIMIT 1', [userId])
   if (!row) throw new ApiError(404, '账号不存在')
   if (!verify(oldPassword, row.password_hash)) throw new ApiError(400, '原密码不正确')
   if (verify(newPassword, row.password_hash)) throw new ApiError(400, '新密码不能和原密码相同')
+
   await query('UPDATE app_user SET password_hash = ? WHERE id = ?', [hash(newPassword), row.id])
   return { message: '密码修改成功' }
 }
 
-// 按编号查询当前用户
-export async function getCurrentUser(userId) {
+// 获取当前登录用户
+export async function getUser(userId) {
   const row = await queryOne('SELECT * FROM app_user WHERE id = ? LIMIT 1', [userId])
   if (!row) throw new ApiError(404, '账号不存在')
-  return toPublicUser(row)
+  return toUser(row)
 }

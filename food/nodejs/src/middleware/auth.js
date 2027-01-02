@@ -2,7 +2,7 @@
 import jwt from 'jsonwebtoken'
 import { env } from '../config/env.js'
 import { queryOne } from '../config/db.js'
-import { ApiError, asyncHandler } from '../utils/http.js'
+import { ApiError, asyncHandler } from '../utils/response.js'
 
 // 签发前台用户 token
 export function signUserToken(user) {

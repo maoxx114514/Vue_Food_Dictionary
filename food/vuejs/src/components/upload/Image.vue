@@ -1,11 +1,24 @@
-<script setup>
-// [文件说明] 前台图片上传组件（选择、上传、预览、移除）
+<!-- [文件说明] 前台图片上传组件（选择、上传、预览、移除） -->
 
+<template>
+    <div class="uploader">
+        <!-- 已上传时显示预览 -->
+        <img v-if="modelValue" :src="assetUrl(modelValue)" class="preview" alt="菜品图片" />
+        <div class="btns">
+            <el-button :loading="uploading" @click="choose">{{ modelValue ? '更换图片' : '选择图片' }}</el-button>
+            <el-button v-if="modelValue" link type="danger" @click="remove">移除图片</el-button>
+        </div>
+        <span class="hint">支持 jpg / png / webp，单张不超过 5MB；不上传时显示图标</span>
+        <input ref="inputRef" class="file" type="file" accept="image/jpeg,image/png,image/webp" @change="onFileChange" />
+    </div>
+</template>
+
+<script setup>
 // 通用图片上传组件：选择本地图片 → 调后端上传接口 → 回填图片地址
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { uploadApi } from '../../api/index.js'
-import { assetUrl } from '../../utils/index.js'
+import { uploadApi } from '../../api/upload.js'
+import { assetUrl } from '../../utils/format.js'
 
 // 组件属性
 const props = defineProps({
@@ -63,19 +76,6 @@ function remove() {
 }
 </script>
 
-<template>
-    <div class="uploader">
-        <!-- 已上传时显示预览 -->
-        <img v-if="modelValue" :src="assetUrl(modelValue)" class="preview" alt="菜品图片" />
-        <div class="btns">
-            <el-button :loading="uploading" @click="choose">{{ modelValue ? '更换图片' : '选择图片' }}</el-button>
-            <el-button v-if="modelValue" link type="danger" @click="remove">移除图片</el-button>
-        </div>
-        <span class="hint">支持 jpg / png / webp，单张不超过 5MB；不上传时显示图标</span>
-        <input ref="inputRef" class="file" type="file" accept="image/jpeg,image/png,image/webp" @change="onFileChange" />
-    </div>
-</template>
-
 <style scoped>
 .uploader {
     display: flex;
@@ -88,7 +88,9 @@ function remove() {
     height: 72px;
     object-fit: cover;
     border-radius: 8px;
-    border: 1px solid #eadfd0;
+    border: 2px solid var(--arc-paper);
+    background: #EFFAFF;
+    box-shadow: 0 0 0 1px var(--arc-line-strong), 3px 3px 0 rgba(25, 83, 145, .12);
 }
 .btns {
     display: flex;
@@ -98,7 +100,7 @@ function remove() {
 .hint {
     width: 100%;
     font-size: 12px;
-    color: #8c847a;
+    color: var(--arc-muted);
 }
 .file {
     display: none;

@@ -1,6 +1,5 @@
-// [文件说明] 密保问题预设列表
-// 密保问题预设列表
-export const SECURITY_QUESTIONS = [
+// 注册和找回密码时可选择的密保问题
+export const QUESTIONS = [
     '你最喜欢的菜是什么？',
     '你第一只宠物的名字是什么？',
     '你的小学叫什么名字？',

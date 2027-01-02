@@ -3,7 +3,7 @@ import multer from 'multer'
 import fs from 'node:fs'
 import path from 'node:path'
 import { rootDir } from '../config/env.js'
-import { ApiError } from '../utils/http.js'
+import { ApiError } from '../utils/response.js'
 
 // 只允许这三种常见图片格式，单张最大 5MB
 // 单张图片大小上限（5MB）
@@ -13,7 +13,7 @@ const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 // 允许的图片扩展名
 const ALLOWED_EXT = ['.jpg', '.jpeg', '.png', '.webp']
 
-// 按月保存到 backend/uploads/YYYYMM/，随机文件名防止重名
+// 按月保存到 nodejs/uploads/YYYYMM/，随机文件名防止重名
 // 图片保存路径和文件名生成规则
 const storage = multer.diskStorage({
   destination(req, file, cb) {

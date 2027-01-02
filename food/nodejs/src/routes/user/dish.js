@@ -1,8 +1,8 @@
 // [文件说明] 前台菜品列表与详情接口
 import { Router } from 'express'
-import { asyncHandler, ok } from '../utils/http.js'
-import { integer } from '../utils/validate.js'
-import { getDishById, listDishes, parseDishFilters } from '../services/dishService.js'
+import { asyncHandler, ok } from '../../utils/response.js'
+import { integer } from '../../utils/validate.js'
+import { getDish, listDishes, parseFilters } from '../../services/dish.js'
 
 // 创建路由实例
 const router = Router()
@@ -11,7 +11,7 @@ const router = Router()
 router.get(
   '/',
   asyncHandler(async (req, res) => {
-    const filters = parseDishFilters(req.query)
+    const filters = parseFilters(req.query)
     const data = await listDishes(filters, { publicOnly: true, defaultPageSize: 12 })
     return ok(res, data)
   })
@@ -22,7 +22,7 @@ router.get(
   '/:id',
   asyncHandler(async (req, res) => {
     const id = integer(req.params.id, '菜品编号', { min: 1 })
-    const dish = await getDishById(id, { publicOnly: true })
+    const dish = await getDish(id, { publicOnly: true })
     return ok(res, dish)
   })
 )

@@ -1,42 +1,45 @@
-// [文件说明] 点赞、收藏、浏览记录 Pinia 状态
-import { ref, computed, watch } from 'vue'
+// 用户互动状态：点赞、收藏和浏览记录
+import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
-import { interactionApi } from '../api/index.js'
-import { normalizeDish } from '../utils/index.js'
+import { actionApi } from '../api/action.js'
+import { normalizeDish } from '../utils/format.js'
 import { useUserStore } from './user.js'
 
-// 每人保留的浏览记录上限
+// 浏览记录最多保留 10 条
 const HISTORY_LIMIT = 10
 
-// 取菜品名称
-function nameOf(target) {
-    if (!target) return ''
-    return typeof target === 'string' ? target : target.name || ''
-}
-
-// 整理接口错误返回结果
-function errorResult(err) {
-    return { ok: false, message: err?.message || '操作失败，请稍后重试', needLogin: err?.status === 401 }
-}
-
-export const useInteractionStore = defineStore('interaction', () => {
-    // 用户状态实例
+export const useActionStore = defineStore('action', () => {
     const user = useUserStore()
-    // 点赞菜品列表
+    // 点赞、收藏、浏览记录列表
     const likes = ref([])
-    // 收藏菜品列表
     const favorites = ref([])
-    // 浏览记录列表
     const history = ref([])
-    // 加载状态
-    const loading = ref(false)
-    // 错误信息
-    const error = ref('')
+    // 记录上次加载数据时使用的 token，避免重复请求
     let loadedForToken = null
+    let loading = false
 
-    // 按当前用户加载互动数据
-    async function loadForUser(force = false) {
-        if (loading.value) return
+    // 下面几个小工具：统一取名称、补成对象、判断是否存在、添加和删除
+    const nameOf = (dish) => typeof dish === 'object' ? dish?.name || '' : dish || ''
+    const targetOf = (dish) => typeof dish === 'object' && dish ? dish : { name: nameOf(dish) }
+    const has = (list, dish) => list.some((item) =>
+        (dish?.id && item.id === dish.id) || item.name === nameOf(dish))
+    const add = (list, dish) => {
+        const item = normalizeDish(dish)
+        return item ? [item, ...list.filter((d) => d.id !== item.id && d.name !== item.name)] : list
+    }
+    const remove = (list, dish) => list.filter((item) =>
+        dish.id ? item.id !== dish.id : item.name !== nameOf(dish))
+    // 把接口错误统一转成页面可以直接判断的结果
+    const fail = (err) => ({
+        ok: false,
+        message: err?.message || '操作失败，请稍后重试',
+        needLogin: err?.status === 401
+    })
+
+    // 加载当前用户的点赞、收藏和浏览记录
+    // 没有登录时清空列表；token 没变化且不是强制刷新时直接跳过
+    async function load(force = false) {
+        if (loading) return
         if (!user.token) {
             likes.value = []
             favorites.value = []
@@ -45,18 +48,17 @@ export const useInteractionStore = defineStore('interaction', () => {
             return
         }
         if (!force && loadedForToken === user.token) return
-        loading.value = true
-        error.value = ''
+        loading = true
         try {
-            const res = await interactionApi.mine()
+            const res = await actionApi.mine()
             likes.value = (res?.likes || []).map(normalizeDish).filter(Boolean)
             favorites.value = (res?.favorites || []).map(normalizeDish).filter(Boolean)
             history.value = (res?.history || [])
-                .filter((entry) => entry && entry.dish)
-                .map((entry) => ({
-                    name: entry.dish.name,
-                    time: Date.parse(entry.viewedAt) || Date.now(),
-                    dish: normalizeDish(entry.dish)
+                .filter((item) => item?.dish)
+                .map((item) => ({
+                    name: item.dish.name,
+                    time: Date.parse(item.viewedAt) || Date.now(),
+                    dish: normalizeDish(item.dish)
                 }))
                 .slice(0, HISTORY_LIMIT)
             loadedForToken = user.token
@@ -65,137 +67,78 @@ export const useInteractionStore = defineStore('interaction', () => {
                 likes.value = []
                 favorites.value = []
                 history.value = []
-            } else {
-                error.value = err?.message || '互动数据加载失败'
             }
         } finally {
-            loading.value = false
+            loading = false
         }
     }
 
-    // 判断菜品是否已点赞
-    function isLiked(target) {
-        const name = nameOf(target)
-        const id = typeof target === 'object' ? target?.id : null
-        return likes.value.some((d) => (id && d.id === id) || d.name === name)
-    }
+    // 判断某个菜品是否已点赞、是否已收藏
+    const isLiked = (dish) => has(likes.value, dish)
+    const isFavorite = (dish) => has(favorites.value, dish)
 
-    // 判断菜品是否已收藏
-    function isFavorite(target) {
-        const name = nameOf(target)
-        const id = typeof target === 'object' ? target?.id : null
-        return favorites.value.some((d) => (id && d.id === id) || d.name === name)
-    }
-
-    // 把菜品加入点赞列表
-    function addToLikeList(dish) {
-        const normalized = typeof dish === 'object' ? normalizeDish(dish) : null
-        if (!normalized) return
-        likes.value = [normalized, ...likes.value.filter((d) => d.id !== normalized.id && d.name !== normalized.name)]
-    }
-
-    // 从点赞列表移除菜品
-    function removeFromLikeList(dish) {
-        likes.value = likes.value.filter((d) => (dish?.id ? d.id !== dish.id : d.name !== nameOf(dish)))
-    }
-
-    // 切换菜品点赞状态
-    async function toggleLike(dish) {
+    // 点赞和收藏的接口结构相同，共用一套切换逻辑
+    async function toggle(kind, dish) {
         if (!user.token) return { ok: false, needLogin: true, message: '请先登录' }
-        const dishObj = typeof dish === 'object' ? dish : { name: nameOf(dish) }
-        const dishId = dishObj.id
-        if (!dishId) return { ok: false, message: '菜品信息不完整，无法点赞' }
+        const target = targetOf(dish)
+        if (!target.id) {
+            return { ok: false, message: `菜品信息不完整，无法${kind === 'like' ? '点赞' : '收藏'}` }
+        }
         try {
-            const res = await interactionApi.toggleLike(dishId)
-            const liked = Boolean(res?.liked)
-            if (liked) addToLikeList(dishObj)
-            else removeFromLikeList(dishObj)
-            return { ok: true, liked }
+            const res = kind === 'like'
+                ? await actionApi.like(target.id)
+                : await actionApi.favorite(target.id)
+            const on = Boolean(kind === 'like' ? res?.liked : res?.favorited)
+            const list = kind === 'like' ? likes : favorites
+            list.value = on ? add(list.value, target) : remove(list.value, target)
+            return { ok: true, [kind === 'like' ? 'liked' : 'favorited']: on }
         } catch (err) {
-            return errorResult(err)
+            return fail(err)
         }
     }
 
-    // 切换菜品收藏状态
-    async function toggleFavorite(dish) {
-        if (!user.token) return { ok: false, needLogin: true, message: '请先登录' }
-        const dishObj = typeof dish === 'object' ? dish : { name: nameOf(dish) }
-        const dishId = dishObj.id
-        if (!dishId) return { ok: false, message: '菜品信息不完整，无法收藏' }
-        try {
-            const res = await interactionApi.toggleFavorite(dishId)
-            const favorited = Boolean(res?.favorited)
-            if (favorited) {
-                const normalized = normalizeDish(dishObj)
-                favorites.value = [
-                    normalized,
-                    ...favorites.value.filter((d) => d.id !== normalized.id && d.name !== normalized.name)
-                ]
-            } else {
-                favorites.value = favorites.value.filter(
-                    (d) => (dishObj.id ? d.id !== dishObj.id : d.name !== dishObj.name)
-                )
-            }
-            return { ok: true, favorited }
-        } catch (err) {
-            return errorResult(err)
-        }
-    }
+    // 点赞或收藏成功后，立即更新本地列表，页面不用重新请求
+    const toggleLike = (dish) => toggle('like', dish)
+    const toggleFavorite = (dish) => toggle('favorite', dish)
 
-    // 记录一次浏览历史
+    // 浏览记录由后端保存，这里同步本地列表
+    // 浏览记录由后端保存，这里同步本地列表；recorded 为 false 表示不记录
     async function addHistory(dish) {
         if (!dish?.id || !user.token) return
         try {
-            const res = await interactionApi.recordHistory(dish.id)
+            const res = await actionApi.history(dish.id)
             if (res && res.recorded === false) return
-            const normalized = normalizeDish(dish)
+            const item = normalizeDish(dish)
             history.value = [
-                { name: normalized.name, time: Date.now(), dish: normalized },
-                ...history.value.filter((item) => item.dish?.id !== normalized.id && item.name !== normalized.name)
+                { name: item.name, time: Date.now(), dish: item },
+                ...history.value.filter((h) => h.dish?.id !== item.id && h.name !== item.name)
             ].slice(0, HISTORY_LIMIT)
-        } catch {
-
-        }
+        } catch {}
     }
 
-    // 清空我的浏览记录
+    // 清空浏览记录
     async function clearHistory() {
         if (!user.token) {
             history.value = []
             return { ok: true }
         }
         try {
-            await interactionApi.clearHistory()
+            await actionApi.clearHistory()
             history.value = []
             return { ok: true }
         } catch (err) {
-            return errorResult(err)
+            return fail(err)
         }
     }
 
-    // 监听状态变化并刷新数据
-    watch(
-        () => user.token,
-        () => {
-            loadForUser(true)
-        },
-        { immediate: true }
-    )
-
-    // 点赞数量
-    const likeCount = computed(() => likes.value.length)
-    // 收藏数量
-    const favoriteCount = computed(() => favorites.value.length)
+    // 用户登录或退出后，自动重新加载互动数据
+    watch(() => user.token, () => load(true), { immediate: true })
 
     return {
         likes,
         favorites,
         history,
-        loading,
-        error,
-        likeCount,
-        favoriteCount,
-        loadForUser,
+        load,
         isLiked,
         isFavorite,
         toggleLike,

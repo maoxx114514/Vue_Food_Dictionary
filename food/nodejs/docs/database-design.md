@@ -86,7 +86,7 @@
 命令行：
 
 ```bash
-mysql -u root -p < backend/sql/food_dictionary_init.sql
+mysql -u root -p < nodejs/sql/food_dictionary_init.sql
 ```
 
 Navicat：新建连接后运行该 SQL 文件（或在查询窗口整段执行）。导入完成后可直接启动后端 `npm run dev`，由 `index.js` 在启动前执行 `pingDb()` 检查连接。
@@ -95,5 +95,5 @@ Navicat：新建连接后运行该 SQL 文件（或在查询窗口整段执行�
 
 - 采用「字典表 + 关联表」的方式管理口味与场景：后台可以继续新增、改名、删除口味和场景，菜品的口味通过 `flavor_id` 关联，场景通过 `dish_scene` 多对多关联。
 - 关联菜品不允许删除字典项（后端返回 409 并附带关联菜品列表）。
-- 食谱审核通过时在事务中创建 dish（包含 `icon`、`image_url`）、场景、食材、步骤、小贴士，并回填 `recipe_submission.approved_dish_id`；驳回时记录 `reject_reason`。
+- 食谱审核通过时在事务中创建 dish（包含 `icon`、`image_url`）、场景、食材、步骤、小贴士，并回填 `recipe_submission.approved_dish_id`；驳回时不再填写原因，`reject_reason` 保持为空字符串。
 - 所有表使用 InnoDB 并设置必要的外键与级联规则，删除菜品会自动清理关联数据。

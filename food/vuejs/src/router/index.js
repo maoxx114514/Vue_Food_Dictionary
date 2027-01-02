@@ -1,63 +1,41 @@
-// [文件说明] 前台路由表和登录访问守卫
+// 前台路由表：登录注册、主布局和各个功能页面
 import { createRouter, createWebHashHistory } from 'vue-router'
-import { useUserStore } from './stores/user.js'
+import setupGuard from './guard.js'
 
-// 路由实例
 const router = createRouter({
-  history: createWebHashHistory(),
-  routes: [
-    { path: '/', redirect: '/home/index' },
-
-    { path: '/login', component: () => import('./components/Login.vue') },
-    { path: '/register', component: () => import('./components/Register.vue') },
-    { path: '/forgot', component: () => import('./components/ForgotPassword.vue') },
-
-    {
-      path: '/home',
-      component: () => import('./components/Home.vue'),
-      redirect: '/home/index',
-      children: [
+    history: createWebHashHistory(),
+    routes: [
+        // 登录相关页面共用 Auth 背景布局
         {
-          path: 'index',
-          component: () => import('./components/index.vue')
+            path: '/',
+            component: () => import('../components/login/Auth.vue'),
+            children: [
+                // 默认进入首页
+                { path: '', redirect: '/home/index' },
+                { path: 'login', component: () => import('../components/login/Login.vue') },
+                { path: 'register', component: () => import('../components/login/Register.vue') },
+                { path: 'forgot', component: () => import('../components/login/Forgot.vue') }
+            ]
         },
+        // 主布局：顶部导航固定，子页面显示在 RouterView 中
         {
-          path: 'recommend',
-          component: () => import('./components/Recommend.vue')
+            path: '/home',
+            component: () => import('../components/menu/Menu.vue'),
+            redirect: '/home/index',
+            children: [
+                { path: 'index', component: () => import('../components/home/Home.vue') },
+                { path: 'recommend', component: () => import('../components/recommend/Recommend.vue') },
+                { path: 'all', component: () => import('../components/all/All.vue') },
+                { path: 'upload', component: () => import('../components/upload/Upload.vue') },
+                { path: 'profile', component: () => import('../components/user/User.vue') }
+            ]
         },
-        {
-          path: 'all',
-          component: () => import('./components/AllDishes.vue')
-        },
-        {
-          path: 'upload',
-          component: () => import('./components/UploadRecipe.vue')
-        },
-        {
-          path: 'profile',
-          component: () => import('./components/Profile.vue')
-        }
-      ]
-    },
-
-    { path: '/:pathMatch(.*)*', redirect: '/home/index' }
-  ]
+        // 地址写错时回到首页
+        { path: '/:pathMatch(.*)*', redirect: '/home/index' }
+    ]
 })
 
-// 需要保持显示顶部导航的页面
-const AUTH_PAGES = ['/login', '/register', '/forgot']
-
-router.beforeEach((to) => {
-  // 用户状态实例
-  const user = useUserStore()
-
-  if (AUTH_PAGES.includes(to.path)) {
-    if (user.token) return '/home/index'
-    return true
-  }
-
-  if (!user.token) return '/login'
-  return true
-})
+// 给路由加上登录检查
+setupGuard(router)
 
 export default router

@@ -1,15 +1,15 @@
 // [文件说明] 前台点赞、收藏与浏览记录接口
 import { Router } from 'express'
-import { asyncHandler, ok, ApiError } from '../utils/http.js'
-import { optionalUser, requireUser } from '../middleware/auth.js'
-import { integer } from '../utils/validate.js'
+import { asyncHandler, ok, ApiError } from '../../utils/response.js'
+import { optionalUser, requireUser } from '../../middleware/auth.js'
+import { integer } from '../../utils/validate.js'
 import {
+  addHistory,
   clearHistory,
-  listMyInteractions,
-  recordHistory,
+  listMine,
   toggleFavorite,
   toggleLike
-} from '../services/interactionService.js'
+} from '../../services/action.js'
 
 // 创建路由实例
 const router = Router()
@@ -18,7 +18,7 @@ const router = Router()
 router.get(
   '/me',
   requireUser,
-  asyncHandler(async (req, res) => ok(res, await listMyInteractions(req.appUser.id)))
+  asyncHandler(async (req, res) => ok(res, await listMine(req.appUser.id)))
 )
 
 // 接口路由：POST /likes/:dishId/toggle
@@ -50,7 +50,7 @@ router.post(
   asyncHandler(async (req, res) => {
     if (!req.appUser) return ok(res, { recorded: false }, '登录后才能保存浏览记录')
     const dishId = integer(req.body?.dishId, '菜品编号', { min: 1 })
-    return ok(res, await recordHistory(req.appUser.id, dishId))
+    return ok(res, await addHistory(req.appUser.id, dishId))
   })
 )
 

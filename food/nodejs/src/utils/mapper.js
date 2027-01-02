@@ -1,8 +1,8 @@
-// [文件说明] 数据库行转换为接口对象/JSON 字段的工具
-import { dbToDimension } from './dictionary.js'
+// 数据库行转换成前端接口需要的对象
+import { normalizeDim } from './dict.js'
 
-// 安全解析 JSON 字段
-export function safeJsonParse(value, fallback = []) {
+// 安全解析 JSON 字段，解析失败时使用默认值
+function parseJson(value, fallback = []) {
   if (value == null) return fallback
   try {
     const data = typeof value === 'string' ? JSON.parse(value) : value
@@ -12,8 +12,8 @@ export function safeJsonParse(value, fallback = []) {
   }
 }
 
-// 前台用户对象转换
-export function toPublicUser(row) {
+// 前台用户
+export function toUser(row) {
   if (!row) return null
   return {
     id: row.id,
@@ -23,7 +23,7 @@ export function toPublicUser(row) {
   }
 }
 
-// 管理员对象转换
+// 后台管理员
 export function toAdmin(row) {
   if (!row) return null
   return {
@@ -36,28 +36,28 @@ export function toAdmin(row) {
   }
 }
 
-// 字典项对象转换
-export function toDictionaryItem(row) {
+// 标签（口味/场景）
+export function toDictItem(row) {
   if (!row) return null
   return {
     id: row.id,
-    dimension: dbToDimension(row.dim),
+    dimension: normalizeDim(row.dim),
     name: row.name,
     description: row.description || '',
     sort: row.sort_no
   }
 }
 
-// 食谱投稿对象转换
-export function toSubmission(row) {
+// 食谱投稿
+export function toRecipe(row) {
   if (!row) return null
-  // 投稿里的食材按 [{ name, amount }] 保存，统一转成和菜品一致的展示文本
-  const rawMaterials = safeJsonParse(row.materials_json)
+  const rawMaterials = parseJson(row.materials_json)
   const materialItems = (Array.isArray(rawMaterials) ? rawMaterials : [])
-    .map((m) => typeof m === 'string'
-      ? { name: m, amount: '' }
-      : { name: String(m?.name ?? ''), amount: String(m?.amount ?? '') })
-    .filter((m) => m.name || m.amount)
+    .map((item) => typeof item === 'string'
+      ? { name: item, amount: '' }
+      : { name: String(item?.name ?? ''), amount: String(item?.amount ?? '') })
+    .filter((item) => item.name || item.amount)
+
   return {
     id: row.id,
     status: row.status,
@@ -68,11 +68,11 @@ export function toSubmission(row) {
     flavor: row.flavor_name || '',
     kcal: row.kcal,
     minutes: row.minutes,
-    scenes: safeJsonParse(row.scenes_json),
-    materials: materialItems.map((m) => `${m.name} ${m.amount}`.trim()).filter(Boolean),
+    scenes: parseJson(row.scenes_json),
+    materials: materialItems.map((item) => `${item.name} ${item.amount}`.trim()).filter(Boolean),
     materialItems,
-    steps: safeJsonParse(row.steps_json),
-    tips: safeJsonParse(row.tips_json),
+    steps: parseJson(row.steps_json),
+    tips: parseJson(row.tips_json),
     rejectReason: row.reject_reason || '',
     reviewedByAdminId: row.reviewed_by_admin_id,
     approvedDishId: row.approved_dish_id,

@@ -1,6 +1,6 @@
-# 一日食光后端（backend）
+# 一日食光后端（nodejs）
 
-Node.js + Express + MySQL 的 REST API，为前台 `food_dictionary` 和后台 `manner-system` 提供数据。
+Node.js + Express + EJS + MySQL 后端：后端自己的首页、错误页使用 EJS 模板渲染，并采用与 Vue 前后台一致的蔚蓝档案风蓝白纸张界面；`/api` 下的接口继续返回 JSON，为前台 `vuejs` 和后台 `admin` 提供数据。
 
 ## 启动
 
@@ -27,7 +27,7 @@ CORS_ORIGIN=http://localhost:5173,http://localhost:5174
 ## 目录结构
 
 ```
-backend/
+nodejs/
 ├── .env.example
 ├── package.json
 ├── public/icons/         # 本地 SVG 图标（33 个）
@@ -36,15 +36,33 @@ backend/
 │   └── food_dictionary_init.sql
 ├── docs/
 │   └── database-design.md
+├── views/
+│   ├── home.ejs          # 蔚蓝档案风后端首页（EJS 模板）
+│   └── error.ejs         # 错误/404 页面（EJS 模板）
 └── src/
     ├── index.js          # 启动入口：检查数据库后 listen(3000)
-    ├── app.js            # Express 总装：CORS、JSON、/icons 和 /uploads 静态、路由、错误
+    ├── app.js            # Express 总装：EJS、CORS、静态资源、页面路由和接口路由
     ├── config/           # env.js、db.js（连接池 + 事务）
     ├── middleware/       # auth.js、error.js、upload.js（multer 图片上传）
-    ├── utils/            # http.js、validate.js、dictionary.js、mappers.js
-    ├── routes/           # 路由层（upload.js 提供前后台图片上传）
-    └── services/         # 业务与 SQL
+    ├── utils/            # response.js、query.js、validate.js、mapper.js、dict.js
+    ├── routes/
+    │   ├── page.js       # EJS 页面路由
+    │   ├── user/         # 负责 vuejs 前台接口，挂在 /api
+    │   │   ├── index.js  # 健康检查和前台接口汇总
+    │   │   └── auth.js / dict.js / dish.js / recipe.js / action.js / upload.js
+    │   └── admin/        # 负责 admin 后台接口，挂在 /api/admin
+    │       ├── index.js  # 后台接口汇总
+    │       └── auth.js / dashboard.js / dish.js / dict.js / recipe.js / admin.js / user.js / upload.js
+    └── services/         # user.js / dish.js / dict.js / recipe.js / action.js（业务与 SQL）
 ```
+
+## 页面与接口分工
+
+- 浏览器访问 `GET /`：由 EJS 模板 `views/home.ejs` 渲染后端首页；
+- 访问不存在的页面：由 EJS 模板 `views/error.ejs` 渲染 404/错误页；
+- `src/routes/user` 挂载在 `/api`：负责 `vuejs` 的 JSON 接口和 `/api/health`；
+- `src/routes/admin` 挂载在 `/api/admin`：负责 `admin` 的 JSON 接口；
+- `/api` 下不存在的地址也返回 JSON 404，不会返回 HTML 页面。
 
 ## 鉴权
 

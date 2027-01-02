@@ -1,12 +1,73 @@
+<!-- [文件说明] 前台注册页 -->
+
+<template>
+    <el-card class="auth-card" shadow="always">
+            <div class="auth-brand">
+                <span class="logo-mark"></span>
+                <span>一日食光</span>
+            </div>
+
+            <h1 class="auth-title">创建账号</h1>
+            <p class="auth-sub">注册并设置密保问题，忘记密码时可以通过它找回</p>
+
+            <el-form class="auth-form register-form" label-position="top">
+                <div class="form-grid">
+                    <el-form-item label="账号">
+                        <el-input id="reg-username" v-model.trim="username" size="large" maxlength="16"
+                            placeholder="2~16 位登录账号" autocomplete="username" />
+                    </el-form-item>
+                    <el-form-item label="昵称">
+                        <el-input id="reg-nickname" v-model.trim="nickname" size="large" maxlength="12"
+                            placeholder="1~12 个字" autocomplete="nickname" />
+                    </el-form-item>
+                </div>
+
+                <div class="form-grid">
+                    <el-form-item label="密码">
+                        <el-input id="reg-password" v-model.trim="password" size="large" type="password"
+                            show-password placeholder="至少 6 位" autocomplete="new-password" />
+                    </el-form-item>
+                    <el-form-item label="确认密码">
+                        <el-input id="reg-confirm" v-model.trim="confirmPassword" size="large"
+                            type="password" show-password placeholder="请再次输入密码" autocomplete="new-password"
+                            @keyup.enter="onRegister" />
+                    </el-form-item>
+                </div>
+
+                <el-form-item label="密保问题">
+                    <el-select id="reg-question" v-model="question" class="question-select" size="large" filterable
+                        allow-create default-first-option clearable placeholder="选择一个问题，或直接输入自定义问题">
+                        <el-option v-for="q in QUESTIONS" :key="q" :label="q" :value="q" />
+                    </el-select>
+                </el-form-item>
+
+                <el-form-item label="密保答案">
+                    <el-input id="reg-answer" v-model.trim="answer" size="large" maxlength="30"
+                        placeholder="填写答案（忘记密码时要回答）" autocomplete="off" @keyup.enter="onRegister" />
+                    <p class="question-tip">答案请自己牢记，以后忘记密码时会用到。</p>
+                </el-form-item>
+
+                <el-alert v-if="errorMsg" class="form-error" :title="errorMsg" type="error" :closable="false" show-icon />
+
+                <el-button class="auth-submit" type="primary" size="large" :loading="submitting" @click="onRegister">
+                    注 册
+                </el-button>
+
+                <div class="auth-links">
+                    <a class="link-item" @click="goLogin">已有账号？去登录</a>
+                    <span class="link-dot">·</span>
+                    <RouterLink class="link-item" to="/forgot">忘记密码</RouterLink>
+                </div>
+            </el-form>
+    </el-card>
+</template>
+
 <script setup>
-// [文件说明] 前台注册页
-
-
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { useUserStore } from '../stores/user.js'
-import { SECURITY_QUESTIONS } from '../data/securityQuestions.js'
+import { useUserStore } from '../../store/user.js'
+import { QUESTIONS } from '../../data/questions.js'
 
 // 路由实例
 const router = useRouter()
@@ -95,88 +156,15 @@ function goLogin() {
 }
 </script>
 
-<template>
-    <div class="auth-page">
-        <el-card class="auth-card" shadow="always">
-            <div class="auth-brand">
-                <span class="logo-mark"></span>
-                <span>一日食光</span>
-            </div>
-
-            <h1 class="auth-title">创建账号</h1>
-            <p class="auth-sub">注册并设置密保问题，忘记密码时可以通过它找回</p>
-
-            <el-form class="auth-form register-form" label-position="top">
-                <el-form-item label="账号">
-                    <el-input id="reg-username" v-model.trim="username" size="large" maxlength="16"
-                        placeholder="2~16 位，中文/字母/数字/下划线，用于登录" autocomplete="username" />
-                </el-form-item>
-
-                <el-form-item label="昵称">
-                    <el-input id="reg-nickname" v-model.trim="nickname" size="large" maxlength="12"
-                        placeholder="1~12 个字，显示在顶栏和个人中心" autocomplete="nickname" />
-                </el-form-item>
-
-                <el-form-item label="密码">
-                    <el-input id="reg-password" v-model.trim="password" size="large" type="password"
-                        show-password placeholder="至少 6 位" autocomplete="new-password" />
-                </el-form-item>
-
-                <el-form-item label="确认密码">
-                    <el-input id="reg-confirm" v-model.trim="confirmPassword" size="large"
-                        type="password" show-password placeholder="请再次输入密码" autocomplete="new-password"
-                        @keyup.enter="onRegister" />
-                </el-form-item>
-
-                <el-form-item label="密保问题">
-                    <el-select id="reg-question" v-model="question" class="question-select" size="large" filterable
-                        allow-create default-first-option clearable placeholder="选择一个问题，或直接输入自定义问题">
-                        <el-option v-for="q in SECURITY_QUESTIONS" :key="q" :label="q" :value="q" />
-                    </el-select>
-                </el-form-item>
-
-                <el-form-item label="密保答案">
-                    <el-input id="reg-answer" v-model.trim="answer" size="large" maxlength="30"
-                        placeholder="填写答案（忘记密码时要回答）" autocomplete="off" @keyup.enter="onRegister" />
-                    <p class="question-tip">答案请自己牢记，以后忘记密码时会用到。</p>
-                </el-form-item>
-
-                <el-alert v-if="errorMsg" class="form-error" :title="errorMsg" type="error" :closable="false" show-icon />
-
-                <el-button class="auth-submit" type="primary" size="large" round color="#1E1B18" :loading="submitting" @click="onRegister">
-                    注 册
-                </el-button>
-
-                <div class="auth-links">
-                    <a class="link-item" @click="goLogin">已有账号？去登录</a>
-                    <span class="link-dot">·</span>
-                    <RouterLink class="link-item" to="/forgot">忘记密码</RouterLink>
-                </div>
-            </el-form>
-        </el-card>
-    </div>
-</template>
-
 <style scoped>
-.auth-page {
-    display: grid;
-    place-items: center;
-    min-height: 100vh;
-    padding: 24px;
-    background:
-        radial-gradient(900px 420px at 12% 0%, #FCEBD8 0%, rgba(252, 235, 216, 0) 60%),
-        radial-gradient(760px 380px at 92% 100%, #E9F1DE 0%, rgba(233, 241, 222, 0) 60%),
-        #F4EEE6;
-}
-
 .auth-card {
     width: 100%;
     max-width: 440px;
     --el-card-padding: 26px 40px 22px;
-    --el-card-border-radius: 26px;
+    --el-card-border-radius: 6px;
     --el-card-border-color: transparent;
-    --el-card-bg-color: #FBF7F1;
-    box-shadow: 0 24px 60px rgba(120, 95, 70, .12);
+    --el-card-bg-color: var(--arc-paper);
+    box-shadow: 10px 12px 0 var(--arc-shadow), 0 26px 52px rgba(30, 98, 164, .20);
 }
 
 .auth-brand {
@@ -186,7 +174,7 @@ function goLogin() {
     font-size: 18px;
     font-weight: 700;
     letter-spacing: .5px;
-    color: #231F1B;
+    color: var(--arc-ink);
 }
 
 .auth-title {
@@ -194,14 +182,30 @@ function goLogin() {
     font-size: 28px;
     font-weight: 800;
     letter-spacing: -0.5px;
-    color: #241F1A;
+    color: var(--arc-ink);
 }
 
 .auth-sub {
     margin: 8px 0 16px;
     font-size: 13.5px;
     line-height: 1.6;
-    color: #7B6C5C;
+    color: var(--arc-muted);
+}
+
+.auth-form {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 12px;
+}
+
+.form-grid :deep(.el-form-item) {
+    min-width: 0;
 }
 
 .auth-form :deep(.el-form-item) {
@@ -213,12 +217,12 @@ function goLogin() {
     line-height: 1.4;
     padding-bottom: 6px;
     font-size: 13.5px;
-    color: #6B5F52;
+    color: var(--arc-text-regular);
 }
 
 .auth-form :deep(.el-input__wrapper.is-focus),
 .auth-form :deep(.el-select__wrapper.is-focused) {
-    box-shadow: 0 0 0 1px #D9B98C inset, 0 0 0 4px rgba(243, 228, 203, .8);
+    box-shadow: 0 0 0 2px #35B8FF inset, 0 0 0 4px rgba(53, 184, 255, .16);
 }
 
 .question-select {
@@ -229,7 +233,7 @@ function goLogin() {
     margin: 6px 0 0;
     font-size: 12px;
     line-height: 1.5;
-    color: #A99C8C;
+    color: #7C9DBE;
 }
 
 .form-error {
@@ -248,13 +252,14 @@ function goLogin() {
     align-items: center;
     justify-content: center;
     gap: 10px;
-    margin: 12px 0 0;
+    margin: auto 0 0;
+    padding-top: 12px;
     font-size: 12.5px;
-    color: #A99C8C;
+    color: #7C9DBE;
 }
 
 .link-item {
-    color: #2F5D3A;
+    color: var(--arc-blue);
     cursor: pointer;
     text-decoration: none;
 }
@@ -264,6 +269,12 @@ function goLogin() {
 }
 
 .link-dot {
-    color: #CFC4B6;
+    color: #9FC9ED;
+}
+
+@media (max-width: 520px) {
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
 }
 </style>

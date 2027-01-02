@@ -1,11 +1,12 @@
-// [文件说明] 后台管理员账号管理接口
+// 后台管理员账号接口
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
-import { query, queryOne } from '../config/db.js'
-import { ApiError, asyncHandler, escapeLike, ok, paginationFromQuery, toBool } from '../utils/http.js'
-import { requireAdmin } from '../middleware/auth.js'
-import { assertPassword, assertUsername, integer, text } from '../utils/validate.js'
-import { toAdmin } from '../utils/mappers.js'
+import { query, queryOne } from '../../config/db.js'
+import { ApiError, asyncHandler, ok } from '../../utils/response.js'
+import { escapeLike, paginationFromQuery, toBool } from '../../utils/query.js'
+import { requireAdmin } from '../../middleware/auth.js'
+import { assertPassword, assertUsername, integer, text } from '../../utils/validate.js'
+import { toAdmin } from '../../utils/mapper.js'
 
 // 创建路由实例
 const router = Router()

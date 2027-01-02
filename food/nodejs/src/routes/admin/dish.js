@@ -1,81 +1,77 @@
-// [文件说明] 后台菜品增删改查与上下架接口
+// 后台菜品接口：增删改查和上下架
 import { Router } from 'express'
-import { asyncHandler, ok } from '../utils/http.js'
-import { requireAdmin } from '../middleware/auth.js'
-import { integer } from '../utils/validate.js'
+import { asyncHandler, ok } from '../../utils/response.js'
+import { requireAdmin } from '../../middleware/auth.js'
+import { integer } from '../../utils/validate.js'
 import {
   createDish,
-  deleteDish,
-  getDishById,
+  getDish,
   listDishes,
-  parseDishFilters,
-  setDishShelfStatus,
+  parseFilters,
+  removeDish,
+  setDishStatus,
   updateDish
-} from '../services/dishService.js'
+} from '../../services/dish.js'
 
-// 创建路由实例
 const router = Router()
 
-// 接口路由：GET /
+// GET /api/admin/dishes
 router.get(
   '/',
   requireAdmin,
   asyncHandler(async (req, res) => {
-    const filters = parseDishFilters(req.query)
-    const data = await listDishes(filters, { publicOnly: false, defaultPageSize: 8 })
-    return ok(res, data)
+    const filters = parseFilters(req.query)
+    return ok(res, await listDishes(filters, { publicOnly: false, defaultPageSize: 8 }))
   })
 )
 
-// 接口路由：GET /:id
+// GET /api/admin/dishes/:id
 router.get(
   '/:id',
   requireAdmin,
   asyncHandler(async (req, res) => {
     const id = integer(req.params.id, '菜品编号', { min: 1 })
-    return ok(res, await getDishById(id, { publicOnly: false }))
+    return ok(res, await getDish(id, { publicOnly: false }))
   })
 )
 
-// 接口路由：POST /
+// POST /api/admin/dishes
 router.post(
   '/',
   requireAdmin,
   asyncHandler(async (req, res) => {
-    const dish = await createDish(req.body || {})
-    return ok(res, dish, '菜品已保存')
+    return ok(res, await createDish(req.body || {}), '菜品已保存')
   })
 )
 
-// 接口路由：PUT /:id
+// PUT /api/admin/dishes/:id
 router.put(
   '/:id',
   requireAdmin,
   asyncHandler(async (req, res) => {
     const id = integer(req.params.id, '菜品编号', { min: 1 })
-    const dish = await updateDish(id, req.body || {})
-    return ok(res, dish, '菜品已更新')
+    return ok(res, await updateDish(id, req.body || {}), '菜品已更新')
   })
 )
 
-// 接口路由：PATCH /:id/status
+// PATCH /api/admin/dishes/:id/status
 router.patch(
   '/:id/status',
   requireAdmin,
   asyncHandler(async (req, res) => {
     const id = integer(req.params.id, '菜品编号', { min: 1 })
-    const dish = await setDishShelfStatus(id, req.body || {})
+    const dish = await setDishStatus(id, req.body || {})
     return ok(res, dish, dish.isOnShelf ? '已上架' : '已下架')
   })
 )
 
-// 接口路由：DELETE /:id
+// DELETE /api/admin/dishes/:id
 router.delete(
   '/:id',
   requireAdmin,
   asyncHandler(async (req, res) => {
     const id = integer(req.params.id, '菜品编号', { min: 1 })
-    await deleteDish(id)
+    await removeDish(id)
     return ok(res, null, '菜品已删除')
   })
 )

@@ -1,77 +1,46 @@
-// [文件说明] 字典（口味/场景）Pinia 状态
-import { computed, ref } from 'vue'
+// 字典状态：口味和场景统一在这里加载，页面只取名称使用
+import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import { dictionaryApi } from '../api/index.js'
-import { normalizeDictionaryItem } from '../utils/index.js'
-import { DICTIONARY_DIMENSIONS } from '../data/dictionary.js'
+import { dictApi } from '../api/dict.js'
+import { normalizeDict } from '../utils/format.js'
 
-const DIMS = DICTIONARY_DIMENSIONS.map((d) => d.key)
+// 只维护口味和场景这两类字典
+const DIMS = ['flavors', 'scenes']
+const emptyDict = () => ({ flavors: [], scenes: [] })
 
-// 生成空字典
-function emptyDictionary() {
-    const map = {}
-    for (const dim of DIMS) map[dim] = []
-    return map
-}
-
-export const useDictionaryStore = defineStore('dictionary', () => {
-    // 口味、场景字典数据
-    const dictionary = ref(emptyDictionary())
-    // 加载状态
-    const loading = ref(false)
-    // 是否已加载完成
+export const useDictStore = defineStore('dict', () => {
+    // 字典数据，例如 dict.flavors、dict.scenes
+    const dict = ref(emptyDict())
+    // 是否已经成功加载过
     const loaded = ref(false)
-    // 错误信息
-    const error = ref('')
+    let loading = false
 
-    // 读取某维度的全部字典项
-    function items(dim) {
-        return dictionary.value[dim] || []
-    }
-
-    // 读取某维度的名称列表
+    // 取某一类的名称列表，例如 namesFor('flavors')
     function namesFor(dim) {
-        return Array.from(new Set(items(dim).map((it) => it.name)))
+        return [...new Set((dict.value[dim] || []).map((item) => item.name))]
     }
 
-    // 加载当前页列表数据
+    // 加载字典；force 为 true 时强制重新请求
     async function load(force = false) {
-        if (loading.value) return
-        if (!force && loaded.value) return
-        loading.value = true
-        error.value = ''
+        if (loading || (loaded.value && !force)) return
+        loading = true
         try {
-            const grouped = await dictionaryApi.list()
-            const next = emptyDictionary()
+            // 逐类整理并按 sort 排序
+            const data = await dictApi.list()
+            const next = emptyDict()
             for (const dim of DIMS) {
-                const list = Array.isArray(grouped?.[dim]) ? grouped[dim] : []
+                const list = Array.isArray(data?.[dim]) ? data[dim] : []
                 next[dim] = list
-                    .map((item) => normalizeDictionaryItem(dim, item))
+                    .map(normalizeDict)
+                    .filter(Boolean)
                     .sort((a, b) => (a.sort || 0) - (b.sort || 0))
             }
-            dictionary.value = next
+            dict.value = next
             loaded.value = true
-        } catch (err) {
-            error.value = err?.message || '字典加载失败'
-        } finally {
-            loading.value = false
+        } catch {} finally {
+            loading = false
         }
     }
 
-    // 全部口味名称
-    const flavorNames = computed(() => namesFor('flavors'))
-    // 全部场景名称
-    const sceneNames = computed(() => namesFor('scenes'))
-
-    return {
-        dictionary,
-        loading,
-        loaded,
-        error,
-        items,
-        namesFor,
-        flavorNames,
-        sceneNames,
-        load
-    }
+    return { dict, loaded, namesFor, load }
 })

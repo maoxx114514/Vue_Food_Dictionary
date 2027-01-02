@@ -1,25 +1,18 @@
-// [文件说明] 后台字典（口味/场景）管理接口
+// 后台标签接口：口味和场景的新增、查询、修改、删除
 import { Router } from 'express'
-import { asyncHandler, ok } from '../utils/http.js'
-import { requireAdmin } from '../middleware/auth.js'
-import { integer } from '../utils/validate.js'
-import {
-  adminCreateDictionaryItem,
-  adminDeleteDictionaryItem,
-  adminUpdateDictionaryItem,
-  listAdminDictionaries,
-  listDictionaryAssociatedDishes
-} from '../services/dictionaryService.js'
+import { asyncHandler, ok } from '../../utils/response.js'
+import { requireAdmin } from '../../middleware/auth.js'
+import { integer } from '../../utils/validate.js'
+import { createItem, listAdmin, relatedDishes, removeItem, updateItem } from '../../services/dict.js'
 
-// 创建路由实例
 const router = Router()
 
-// 接口路由：GET /
+// GET /api/admin/dictionaries
 router.get(
   '/',
   requireAdmin,
   asyncHandler(async (req, res) => {
-    const data = await listAdminDictionaries({
+    const data = await listAdmin({
       dimension: req.query.dimension,
       keyword: req.query.keyword
     })
@@ -27,46 +20,43 @@ router.get(
   })
 )
 
-// 接口路由：POST /
+// POST /api/admin/dictionaries
 router.post(
   '/',
   requireAdmin,
   asyncHandler(async (req, res) => {
-    const item = await adminCreateDictionaryItem(req.body || {})
-    return ok(res, item, '已新增字典选项')
+    return ok(res, await createItem(req.body || {}), '标签已新增')
   })
 )
 
-// 接口路由：GET /:id/dishes
+// GET /api/admin/dictionaries/:id/dishes
 router.get(
   '/:id/dishes',
   requireAdmin,
   asyncHandler(async (req, res) => {
-    const id = integer(req.params.id, '字典项编号', { min: 1 })
-    const data = await listDictionaryAssociatedDishes(id)
-    return ok(res, data)
+    const id = integer(req.params.id, '标签编号', { min: 1 })
+    return ok(res, await relatedDishes(id))
   })
 )
 
-// 接口路由：PUT /:id
+// PUT /api/admin/dictionaries/:id
 router.put(
   '/:id',
   requireAdmin,
   asyncHandler(async (req, res) => {
-    const id = integer(req.params.id, '字典项编号', { min: 1 })
-    const item = await adminUpdateDictionaryItem(id, req.body || {})
-    return ok(res, item, '字典选项已更新')
+    const id = integer(req.params.id, '标签编号', { min: 1 })
+    return ok(res, await updateItem(id, req.body || {}), '标签已更新')
   })
 )
 
-// 接口路由：DELETE /:id
+// DELETE /api/admin/dictionaries/:id
 router.delete(
   '/:id',
   requireAdmin,
   asyncHandler(async (req, res) => {
-    const id = integer(req.params.id, '字典项编号', { min: 1 })
-    await adminDeleteDictionaryItem(id)
-    return ok(res, null, '已删除该字典选项')
+    const id = integer(req.params.id, '标签编号', { min: 1 })
+    await removeItem(id)
+    return ok(res, null, '标签已删除')
   })
 )
 

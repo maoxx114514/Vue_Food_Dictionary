@@ -1,17 +1,18 @@
-// [文件说明] 后台前台用户管理接口
+// 后台注册用户接口（接口地址仍是 /app-users）
 import { Router } from 'express'
-import { query, queryOne, withTransaction } from '../config/db.js'
-import { ApiError, asyncHandler, escapeLike, ok, paginationFromQuery, toBool } from '../utils/http.js'
-import { requireAdmin } from '../middleware/auth.js'
-import { integer } from '../utils/validate.js'
-import { toPublicUser } from '../utils/mappers.js'
+import { query, queryOne, withTransaction } from '../../config/db.js'
+import { ApiError, asyncHandler, ok } from '../../utils/response.js'
+import { escapeLike, paginationFromQuery, toBool } from '../../utils/query.js'
+import { requireAdmin } from '../../middleware/auth.js'
+import { integer } from '../../utils/validate.js'
+import { toUser } from '../../utils/mapper.js'
 
 // 创建路由实例
 const router = Router()
 
 // 把前台用户行转为后台显示对象
 function mapAppUserAdmin(row) {
-  const user = toPublicUser(row)
+  const user = toUser(row)
   return {
     ...user,
     enabled: Boolean(row.status),

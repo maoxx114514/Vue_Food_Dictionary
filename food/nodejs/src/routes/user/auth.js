@@ -1,17 +1,17 @@
 // [文件说明] 前台注册、登录、资料修改、密保与密码接口
 import { Router } from 'express'
-import { asyncHandler, ok, ApiError } from '../utils/http.js'
-import { requireUser } from '../middleware/auth.js'
+import { asyncHandler, ok, ApiError } from '../../utils/response.js'
+import { requireUser } from '../../middleware/auth.js'
 import {
   changePassword,
   changeUsername,
-  getCurrentUser,
-  getPasswordQuestion,
+  getUser,
+  getQuestion,
   login,
   register,
   resetPassword,
   updateProfile
-} from '../services/userService.js'
+} from '../../services/user.js'
 
 // 创建路由实例
 const router = Router()
@@ -38,7 +38,7 @@ router.post(
 router.get(
   '/me',
   requireUser,
-  asyncHandler(async (req, res) => ok(res, { user: await getCurrentUser(req.appUser.id) }))
+  asyncHandler(async (req, res) => ok(res, { user: await getUser(req.appUser.id) }))
 )
 
 // 接口路由：PUT /profile
@@ -75,7 +75,7 @@ router.put(
 router.get(
   '/password-question',
   asyncHandler(async (req, res) => {
-    const data = await getPasswordQuestion(req.query.username)
+    const data = await getQuestion(req.query.username)
     return ok(res, data)
   })
 )

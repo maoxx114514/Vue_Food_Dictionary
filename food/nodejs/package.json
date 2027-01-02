@@ -1,8 +1,8 @@
 {
-  "name": "food-dictionary-backend",
+  "name": "nodejs",
   "version": "1.0.0",
   "private": true,
-  "description": "一日食光（Food Dictionary）Express + MySQL 后端接口",
+  "description": "一日食光（Food Dictionary）Express + EJS + MySQL 后端",
   "type": "module",
   "main": "src/index.js",
   "scripts": {
@@ -17,6 +17,7 @@
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
+    "ejs": "^7.0.2",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.0.2",
